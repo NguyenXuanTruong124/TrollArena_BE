@@ -58,7 +58,7 @@ export class AuthService {
           password_hash: passwordHash,
           display_name: dto.displayName || dto.username,
           role: 'user',
-          status: 'active',
+          status: 'Active',
         },
       });
 
@@ -110,9 +110,9 @@ export class AuthService {
       throw new UnauthorizedException('Tên đăng nhập hoặc mật khẩu không chính xác');
     }
 
-    if (user.status === 'banned') {
-      this.logger.warn(`[AUTH-LOGIN] 🚫 Tài khoản "${dto.username}" đã bị khóa`);
-      throw new UnauthorizedException('Tài khoản của bạn đã bị khóa');
+    if (user.status && user.status.toLowerCase() === 'inactive') {
+      this.logger.warn(`[AUTH-LOGIN] 🚫 Tài khoản "${dto.username}" đang bị vô hiệu hóa (InActive)`);
+      throw new UnauthorizedException('Tài khoản của bạn đã bị vô hiệu hóa (InActive)');
     }
 
     // So sánh mật khẩu
@@ -173,9 +173,9 @@ export class AuthService {
       where: { id: payload.sub },
     });
 
-    if (!user || user.status === 'banned') {
-      this.logger.warn(`[AUTH-REFRESH] ❌ User không tồn tại hoặc đã bị khóa: ID ${payload.sub}`);
-      throw new UnauthorizedException('Người dùng không tồn tại');
+    if (!user || (user.status && user.status.toLowerCase() === 'inactive')) {
+      this.logger.warn(`[AUTH-REFRESH] ❌ User không tồn tại hoặc đã bị vô hiệu hóa (InActive): ID ${payload.sub}`);
+      throw new UnauthorizedException('Tài khoản của bạn đã bị vô hiệu hóa (InActive)');
     }
 
     // Kiểm tra token có khớp với token đã lưu trong DB và còn hạn không

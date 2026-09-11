@@ -32,8 +32,8 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       },
     });
 
-    if (!user || user.status === 'banned') {
-      throw new UnauthorizedException('Tài khoản không tồn tại hoặc đã bị khóa');
+    if (!user || (user.status && user.status.toLowerCase() === 'inactive')) {
+      throw new UnauthorizedException('Tài khoản không tồn tại hoặc đã bị vô hiệu hóa (InActive)');
     }
 
     return {

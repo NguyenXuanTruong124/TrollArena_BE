@@ -1,0 +1,191 @@
+import {
+  Injectable,
+  NotFoundException,
+  ForbiddenException,
+  Logger,
+} from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service';
+import { UpdateUserDto } from './dto/update-user.dto';
+
+@Injectable()
+export class UsersService {
+  private readonly logger = new Logger('UsersService');
+
+  constructor(private readonly prisma: PrismaService) {}
+
+  // 1. Get My Profile (Người chơi xem hồ sơ của chính mình)
+  async getMyProfile(userId: string) {
+    this.logger.log(`[USERS-ME] 👤 Lấy hồ sơ cá nhân cho User ID: ${userId}`);
+
+    const user = await this.prisma.users.findUnique({
+      where: { id: userId },
+      include: {
+        wallets: true,
+      },
+    });
+
+    if (!user) {
+      this.logger.warn(`[USERS-ME] ❌ Không tìm thấy user ID: ${userId}`);
+      throw new NotFoundException('Không tìm thấy thông tin người dùng');
+    }
+
+    this.logger.log(
+      `[USERS-ME] ✅ Trả về hồ sơ của: "${user.username}" | Coins: ${user.wallets?.coins ?? 0}`,
+    );
+
+    return {
+      id: user.id,
+      username: user.username,
+      displayName: user.display_name,
+      role: user.role,
+      status: user.status,
+      createdAt: user.created_at,
+      updatedAt: user.updated_at,
+      wallet: user.wallets
+        ? {
+            coins: user.wallets.coins,
+            gems: user.wallets.gems,
+            updatedAt: user.wallets.updated_at,
+          }
+        : { coins: 0, gems: 0, updatedAt: null },
+    };
+  }
+
+  // 2. Get Player Profile (Admin tra cứu hồ sơ người chơi bằng userId)
+  async getPlayerProfile(targetUserId: string, adminUser: any) {
+    this.logger.log(
+      `[ADMIN-USER-LOOKUP] 🔍 Admin "${adminUser.username}" đang tra cứu Profile ID: ${targetUserId}`,
+    );
+
+    const user = await this.prisma.users.findUnique({
+      where: { id: targetUserId },
+      include: {
+        wallets: true,
+      },
+    });
+
+    if (!user) {
+      this.logger.warn(
+        `[ADMIN-USER-LOOKUP] ❌ Không tìm thấy người chơi với ID: ${targetUserId}`,
+      );
+      throw new NotFoundException('Không tìm thấy người chơi với ID này');
+    }
+
+    this.logger.log(
+      `[ADMIN-USER-LOOKUP] ✅ Tra cứu thành công người chơi: "${user.username}" (${user.role}) - Status: ${user.status}`,
+    );
+
+    return {
+      id: user.id,
+      username: user.username,
+      displayName: user.display_name,
+      role: user.role,
+      status: user.status,
+      createdAt: user.created_at,
+      updatedAt: user.updated_at,
+      wallet: user.wallets
+        ? {
+            coins: user.wallets.coins,
+            gems: user.wallets.gems,
+            updatedAt: user.wallets.updated_at,
+          }
+        : { coins: 0, gems: 0, updatedAt: null },
+    };
+  }
+
+  // 3. Update My Profile (Người chơi tự cập nhật hồ sơ của mình)
+  async updateMyProfile(userId: string, dto: UpdateUserDto) {
+    this.logger.log(`[USERS-UPDATE-ME] ✏️ Cập nhật hồ sơ cá nhân cho User ID: ${userId}`);
+
+    const user = await this.prisma.users.findUnique({
+      where: { id: userId },
+    });
+
+    if (!user) {
+      this.logger.warn(`[USERS-UPDATE-ME] ❌ Không tìm thấy user ID: ${userId}`);
+      throw new NotFoundException('Không tìm thấy người dùng');
+    }
+
+    const updatedUser = await this.prisma.users.update({
+      where: { id: userId },
+      data: {
+        ...(dto.displayName && { display_name: dto.displayName }),
+        updated_at: new Date(),
+      },
+      select: {
+        id: true,
+        username: true,
+        display_name: true,
+        role: true,
+        status: true,
+        updated_at: true,
+      },
+    });
+
+    this.logger.log(
+      `[USERS-UPDATE-ME] ✅ Đã đổi tên hiển thị thành: "${updatedUser.display_name}" cho User "${updatedUser.username}"`,
+    );
+
+    return {
+      message: 'Cập nhật thông tin thành công',
+      user: {
+        id: updatedUser.id,
+        username: updatedUser.username,
+        displayName: updatedUser.display_name,
+        role: updatedUser.role,
+        status: updatedUser.status,
+        updatedAt: updatedUser.updated_at,
+      },
+    };
+  }
+
+  // 4. Update Profile by userId (Hỗ trợ Admin hoặc chỉnh sửa qua ID)
+  async updateProfile(
+    targetUserId: string,
+    currentUser: any,
+    dto: UpdateUserDto,
+  ) {
+    const isOwner = currentUser.userId === targetUserId;
+    const isAdmin = currentUser.role?.toLowerCase() === 'admin';
+
+    if (!isOwner && !isAdmin) {
+      this.logger.warn(
+        `[USERS-UPDATE] 🚫 Từ chối: User ${currentUser.userId} cố tình sửa thông tin của User ${targetUserId}`,
+      );
+      throw new ForbiddenException('Bạn chỉ có quyền cập nhật thông tin của chính mình');
+    }
+
+    return this.updateMyProfile(targetUserId, dto);
+  }
+
+  // 5. Get Player Wallet (Lấy số dư ví tiền của chính mình)
+  async getMyWallet(userId: string) {
+    this.logger.log(`[USERS-WALLET] 💰 Lấy số dư ví tiền cho User ID: ${userId}`);
+
+    let wallet = await this.prisma.wallets.findUnique({
+      where: { user_id: userId },
+    });
+
+    if (!wallet) {
+      this.logger.warn(`[USERS-WALLET] ⚠️ Chưa có ví, tự tạo ví mới cho User ID: ${userId}`);
+      wallet = await this.prisma.wallets.create({
+        data: {
+          user_id: userId,
+          coins: 0,
+          gems: 0,
+        },
+      });
+    }
+
+    this.logger.log(
+      `[USERS-WALLET] ✅ Số dư ví của User ${userId}: ${wallet.coins} Coins | ${wallet.gems} Gems`,
+    );
+
+    return {
+      userId: wallet.user_id,
+      coins: wallet.coins,
+      gems: wallet.gems,
+      updatedAt: wallet.updated_at,
+    };
+  }
+}
