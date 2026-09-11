@@ -4,7 +4,6 @@ import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { PrismaModule } from './prisma/prisma.module';
 import { AuthModule } from './auth/auth.module';
-import { ExampleModule } from './models/example/example.module';
 
 @Module({
   imports: [
@@ -19,7 +18,6 @@ import { ExampleModule } from './models/example/example.module';
 
     // 3. Feature Modules
     AuthModule,
-    ExampleModule,
   ],
   controllers: [AppController],
   providers: [AppService],
