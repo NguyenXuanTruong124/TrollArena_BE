@@ -41,7 +41,7 @@ model audit_logs {
 }
 
 model categories {
-  id          Int      @id @default(autoincrement())
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   name        String   @db.VarChar
   description String?  @db.VarChar
   is_active   Boolean? @default(true)
@@ -66,7 +66,7 @@ model game_servers {
 /// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
 model items {
   id             String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  category_id    Int?
+  category_id    String?          @db.Uuid
   name           String           @db.VarChar
   item_type      String?          @db.VarChar
   price          Int?             @default(0)

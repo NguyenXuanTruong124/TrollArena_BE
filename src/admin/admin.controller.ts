@@ -91,10 +91,10 @@ export class AdminController {
   // 5. PATCH /api/admin/categories/{categoryId} - Admin Update Category
   @Patch('categories/:categoryId')
   @ApiOperation({ summary: 'Cập nhật danh mục vật phẩm (Admin Update Category)' })
-  @ApiParam({ name: 'categoryId', description: 'ID số của danh mục' })
+  @ApiParam({ name: 'categoryId', description: 'UUID của danh mục' })
   @ApiResponse({ status: 200, description: 'Cập nhật danh mục thành công' })
   updateCategory(
-    @Param('categoryId', ParseIntPipe) categoryId: number,
+    @Param('categoryId') categoryId: string,
     @Body() dto: UpdateCategoryDto,
   ) {
     return this.adminService.updateCategory(categoryId, dto);

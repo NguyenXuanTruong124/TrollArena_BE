@@ -188,7 +188,7 @@ export class AdminService {
   }
 
   // 5. PATCH /api/admin/categories/{categoryId} - Cập nhật danh mục
-  async updateCategory(categoryId: number, dto: UpdateCategoryDto) {
+  async updateCategory(categoryId: string, dto: UpdateCategoryDto) {
     this.logger.log(`[ADMIN-CATEGORY] ✏️ Cập nhật danh mục ID: ${categoryId}`);
 
     const existing = await this.prisma.categories.findUnique({

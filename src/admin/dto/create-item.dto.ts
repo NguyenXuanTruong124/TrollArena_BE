@@ -6,6 +6,7 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
+  IsUUID,
   Min,
 } from 'class-validator';
 
@@ -15,10 +16,14 @@ export class CreateItemDto {
   @IsNotEmpty({ message: 'Tên vật phẩm không được để trống' })
   name: string;
 
-  @ApiProperty({ example: 1, description: 'ID danh mục (category)', required: false })
-  @IsInt()
+  @ApiProperty({
+    example: '123e4567-e89b-12d3-a456-426614174000',
+    description: 'UUID của danh mục (category UUID)',
+    required: false,
+  })
+  @IsUUID('4', { message: 'categoryId phải là định dạng UUID hợp lệ' })
   @IsOptional()
-  categoryId?: number;
+  categoryId?: string;
 
   @ApiProperty({
     example: 'weapon',

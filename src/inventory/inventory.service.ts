@@ -1,0 +1,192 @@
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+  Logger,
+} from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service';
+
+@Injectable()
+export class InventoryService {
+  private readonly logger = new Logger('InventoryService');
+
+  constructor(private readonly prisma: PrismaService) {}
+
+  // 1. GET /api/inventory - Lấy toàn bộ kho đồ của người chơi
+  async getInventory(userId: string) {
+    this.logger.log(`[INVENTORY] 🎒 Lấy danh sách kho đồ cho User ID: ${userId}`);
+
+    const inventory = await this.prisma.user_inventory.findMany({
+      where: { user_id: userId },
+      orderBy: { acquired_at: 'desc' },
+      include: {
+        items: {
+          include: {
+            categories: {
+              select: {
+                id: true,
+                name: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    this.logger.log(`[INVENTORY] ✅ Người chơi sở hữu ${inventory.length} vật phẩm trong kho`);
+    return inventory;
+  }
+
+  // 2. GET /api/inventory/{CategoryId} - Lọc kho đồ theo danh mục (Skins, Emotes,...)
+  async getInventoryByCategory(userId: string, categoryId: string) {
+    this.logger.log(
+      `[INVENTORY-CATEGORY] 🎒 Lọc kho đồ cho User ID: ${userId} theo Category ID: ${categoryId}`,
+    );
+
+    const inventory = await this.prisma.user_inventory.findMany({
+      where: {
+        user_id: userId,
+        items: {
+          category_id: categoryId,
+        },
+      },
+      orderBy: { acquired_at: 'desc' },
+      include: {
+        items: {
+          include: {
+            categories: true,
+          },
+        },
+      },
+    });
+
+    this.logger.log(
+      `[INVENTORY-CATEGORY] ✅ Tìm thấy ${inventory.length} vật phẩm thuộc Category ${categoryId}`,
+    );
+
+    return inventory;
+  }
+
+  // 3. PATCH /api/inventory/equip - Trang bị vật phẩm
+  async equipItem(userId: string, itemId: string) {
+    this.logger.log(`[INVENTORY-EQUIP] ⚔️ User ${userId} muốn trang bị vật phẩm: ${itemId}`);
+
+    // Kiểm tra vật phẩm có trong kho đồ không
+    const inventoryItem = await this.prisma.user_inventory.findUnique({
+      where: {
+        user_id_item_id: {
+          user_id: userId,
+          item_id: itemId,
+        },
+      },
+      include: {
+        items: true,
+      },
+    });
+
+    if (!inventoryItem) {
+      this.logger.warn(`[INVENTORY-EQUIP] ❌ User ${userId} không sở hữu vật phẩm: ${itemId}`);
+      throw new NotFoundException('Bạn chưa sở hữu vật phẩm này trong kho đồ!');
+    }
+
+    if (inventoryItem.is_equipped) {
+      this.logger.log(`[INVENTORY-EQUIP] ℹ️ Vật phẩm "${inventoryItem.items?.name}" đã được trang bị sẵn`);
+      return {
+        message: 'Vật phẩm này đã được trang bị sẵn',
+        item: inventoryItem,
+      };
+    }
+
+    const itemType = inventoryItem.items?.item_type;
+    const categoryId = inventoryItem.items?.category_id;
+
+    // Trong Transaction: Gỡ các món cùng loại / cùng danh mục trước, sau đó trang bị món này
+    const result = await this.prisma.$transaction(async (tx) => {
+      // 1. Tìm và gỡ các món cùng item_type hoặc cùng category_id đang được trang bị
+      if (itemType || categoryId) {
+        const sameTypeEquipped = await tx.user_inventory.findMany({
+          where: {
+            user_id: userId,
+            is_equipped: true,
+            items: {
+              OR: [
+                ...(itemType ? [{ item_type: itemType }] : []),
+                ...(categoryId ? [{ category_id: categoryId }] : []),
+              ],
+            },
+          },
+        });
+
+        for (const equipped of sameTypeEquipped) {
+          await tx.user_inventory.update({
+            where: { id: equipped.id },
+            data: { is_equipped: false },
+          });
+        }
+      }
+
+      // 2. Trang bị món mới
+      const equipped = await tx.user_inventory.update({
+        where: { id: inventoryItem.id },
+        data: { is_equipped: true },
+        include: {
+          items: true,
+        },
+      });
+
+      return equipped;
+    });
+
+    this.logger.log(`[INVENTORY-EQUIP] ✅ Đã trang bị thành công món: "${result.items?.name}"`);
+
+    return {
+      message: `Trang bị thành công vật phẩm "${result.items?.name}"`,
+      item: result,
+    };
+  }
+
+  // 4. PATCH /api/inventory/unequip - Gỡ trang bị
+  async unequipItem(userId: string, itemId: string) {
+    this.logger.log(`[INVENTORY-UNEQUIP] 🛡️ User ${userId} muốn tháo trang bị vật phẩm: ${itemId}`);
+
+    const inventoryItem = await this.prisma.user_inventory.findUnique({
+      where: {
+        user_id_item_id: {
+          user_id: userId,
+          item_id: itemId,
+        },
+      },
+      include: {
+        items: true,
+      },
+    });
+
+    if (!inventoryItem) {
+      this.logger.warn(`[INVENTORY-UNEQUIP] ❌ User ${userId} không sở hữu vật phẩm: ${itemId}`);
+      throw new NotFoundException('Bạn chưa sở hữu vật phẩm này trong kho đồ!');
+    }
+
+    if (!inventoryItem.is_equipped) {
+      this.logger.log(`[INVENTORY-UNEQUIP] ℹ️ Vật phẩm "${inventoryItem.items?.name}" vốn chưa được trang bị`);
+      return {
+        message: 'Vật phẩm này hiện không được trang bị',
+        item: inventoryItem,
+      };
+    }
+
+    const unequipped = await this.prisma.user_inventory.update({
+      where: { id: inventoryItem.id },
+      data: { is_equipped: false },
+      include: {
+        items: true,
+      },
+    });
+
+    this.logger.log(`[INVENTORY-UNEQUIP] ✅ Đã tháo trang bị món: "${unequipped.items?.name}"`);
+
+    return {
+      message: `Đã tháo trang bị vật phẩm "${unequipped.items?.name}" thành công`,
+      item: unequipped,
+    };
+  }
+}
