@@ -37,10 +37,16 @@ async function bootstrap() {
   app.useGlobalFilters(new PrismaExceptionFilter());
 
   // 6. Swagger Document Setup
+  const port = configService.get<number>('PORT', 3000);
+  const host = configService.get<string>('HOST', '0.0.0.0');
+
   const swaggerConfig = new DocumentBuilder()
     .setTitle('TrollArena Game API')
-    .setDescription('Tài liệu API hệ thống Game TrollArena (Auth, Shop, Matches, Users)')
+    .setDescription('Tài liệu API hệ thống Game TrollArena (Auth, Shop, Matches, Users, Payments)')
     .setVersion('1.0')
+    .addServer(`http://localhost:${port}`, 'Localhost')
+    .addServer(`http://192.168.1.51:${port}`, 'Mạng LAN (192.168.1.51)')
+    .addServer('https://truongnguyen.me', 'Domain (truongnguyen.me)')
     .addBearerAuth(
       {
         type: 'http',
@@ -56,12 +62,17 @@ async function bootstrap() {
   const document = SwaggerModule.createDocument(app, swaggerConfig);
   SwaggerModule.setup('docs', app, document);
 
-  // 7. Lắng nghe Port
-  const port = configService.get<number>('PORT', 3000);
-  await app.listen(port);
+  // 7. Lắng nghe Port trên tất cả các network interfaces (0.0.0.0)
+  await app.listen(port, host);
 
-  logger.log(`🎮 Game API Server đang chạy tại: http://localhost:${port}/api`);
-  logger.log(`📚 Swagger Docs (Test API): http://localhost:${port}/docs`);
+  logger.log(`🎮 Game API Server đang chạy tại:`);
+  logger.log(`   - Local:   http://localhost:${port}/api`);
+  logger.log(`   - LAN:     http://192.168.1.51:${port}/api`);
+  logger.log(`   - Domain:  https://truongnguyen.me/api`);
+  logger.log(`📚 Swagger Docs:`);
+  logger.log(`   - Local:   http://localhost:${port}/docs`);
+  logger.log(`   - LAN:     http://192.168.1.51:${port}/docs`);
+  logger.log(`   - Domain:  https://truongnguyen.me/docs`);
 }
 
 bootstrap();
