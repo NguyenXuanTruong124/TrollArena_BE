@@ -8,6 +8,11 @@ import { UsersModule } from './users/users.module';
 import { AdminModule } from './admin/admin.module';
 import { ShopModule } from './shop/shop.module';
 import { InventoryModule } from './inventory/inventory.module';
+import { MatchesModule } from './matches/matches.module';
+import { MapsModule } from './maps/maps.module';
+import { GameServersModule } from './game-servers/game-servers.module';
+import { AppVersionsModule } from './app-versions/app-versions.module';
+import { CurrencyModule } from './currency/currency.module';
 
 @Module({
   imports: [
@@ -26,6 +31,11 @@ import { InventoryModule } from './inventory/inventory.module';
     AdminModule,
     ShopModule,
     InventoryModule,
+    MatchesModule,
+    MapsModule,
+    GameServersModule,
+    AppVersionsModule,
+    CurrencyModule,
   ],
   controllers: [AppController],
   providers: [AppService],

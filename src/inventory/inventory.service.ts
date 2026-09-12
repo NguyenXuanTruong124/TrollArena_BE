@@ -37,6 +37,52 @@ export class InventoryService {
     return inventory;
   }
 
+  // 1b. GET /api/inventory/equipped - Lấy các vật phẩm đang được trang bị
+  async getEquippedItems(userId: string) {
+    this.logger.log(`[INVENTORY-EQUIPPED] 🛡️ Lấy danh sách trang bị đang mặc của User ID: ${userId}`);
+
+    const equipped = await this.prisma.user_inventory.findMany({
+      where: {
+        user_id: userId,
+        is_equipped: true,
+      },
+      orderBy: { acquired_at: 'desc' },
+      include: {
+        items: {
+          include: {
+            categories: {
+              select: {
+                id: true,
+                name: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    this.logger.log(`[INVENTORY-EQUIPPED] ✅ Người chơi đang trang bị ${equipped.length} món đồ`);
+    return equipped;
+  }
+
+  // Internal Service: Validate Item Ownership (Xác thực quyền sở hữu vật phẩm)
+  async validateItemOwnership(userId: string, itemId: string): Promise<boolean> {
+    this.logger.log(`[INVENTORY-VALIDATE] 🔍 Kiểm tra quyền sở hữu vật phẩm ${itemId} của User ID: ${userId}`);
+
+    const item = await this.prisma.user_inventory.findFirst({
+      where: {
+        user_id: userId,
+        OR: [{ item_id: itemId }, { id: itemId }],
+      },
+    });
+
+    const isOwned = !!item;
+    this.logger.log(
+      `[INVENTORY-VALIDATE] ${isOwned ? '✅ Hợp lệ' : '❌ Không sở hữu'}: User ${userId} ${isOwned ? 'sở hữu' : 'không sở hữu'} ${itemId}`,
+    );
+    return isOwned;
+  }
+
   // 2. GET /api/inventory/{CategoryId} - Lọc kho đồ theo danh mục (Skins, Emotes,...)
   async getInventoryByCategory(userId: string, categoryId: string) {
     this.logger.log(
@@ -71,13 +117,11 @@ export class InventoryService {
   async equipItem(userId: string, itemId: string) {
     this.logger.log(`[INVENTORY-EQUIP] ⚔️ User ${userId} muốn trang bị vật phẩm: ${itemId}`);
 
-    // Kiểm tra vật phẩm có trong kho đồ không
-    const inventoryItem = await this.prisma.user_inventory.findUnique({
+    // Kiểm tra vật phẩm có trong kho đồ không (hỗ trợ cả item_id và user_inventory.id)
+    const inventoryItem = await this.prisma.user_inventory.findFirst({
       where: {
-        user_id_item_id: {
-          user_id: userId,
-          item_id: itemId,
-        },
+        user_id: userId,
+        OR: [{ item_id: itemId }, { id: itemId }],
       },
       include: {
         items: true,
@@ -149,12 +193,11 @@ export class InventoryService {
   async unequipItem(userId: string, itemId: string) {
     this.logger.log(`[INVENTORY-UNEQUIP] 🛡️ User ${userId} muốn tháo trang bị vật phẩm: ${itemId}`);
 
-    const inventoryItem = await this.prisma.user_inventory.findUnique({
+    // Kiểm tra vật phẩm có trong kho đồ không (hỗ trợ cả item_id và user_inventory.id)
+    const inventoryItem = await this.prisma.user_inventory.findFirst({
       where: {
-        user_id_item_id: {
-          user_id: userId,
-          item_id: itemId,
-        },
+        user_id: userId,
+        OR: [{ item_id: itemId }, { id: itemId }],
       },
       include: {
         items: true,

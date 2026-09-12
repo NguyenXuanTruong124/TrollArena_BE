@@ -4,6 +4,7 @@ import {
   Patch,
   Param,
   Body,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import {
@@ -12,6 +13,7 @@ import {
   ApiResponse,
   ApiBearerAuth,
   ApiParam,
+  ApiQuery,
 } from '@nestjs/swagger';
 import { InventoryService } from './inventory.service';
 import { EquipItemDto } from './dto/equip-item.dto';
@@ -23,7 +25,7 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 @ApiTags('Inventory')
 @Controller('inventory')
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles('user', 'admin')
+@Roles('user', 'admin', 'game_server')
 @ApiBearerAuth('jwt')
 export class InventoryController {
   constructor(private readonly inventoryService: InventoryService) {}
@@ -34,6 +36,29 @@ export class InventoryController {
   @ApiResponse({ status: 200, description: 'Lấy danh sách kho đồ thành công' })
   getInventory(@CurrentUser() user: any) {
     return this.inventoryService.getInventory(user.userId);
+  }
+
+  // 1b. GET /api/inventory/equipped - Lấy các vật phẩm đang trang bị (Get Equipped Items)
+  @Get('equipped')
+  @ApiOperation({
+    summary: 'Lấy các vật phẩm đang được trang bị (Get Equipped Items)',
+    description: 'Người chơi xem trang bị của mình. Game Server hoặc Admin có thể truyền ?userId=... để xem trang bị của người chơi',
+  })
+  @ApiQuery({
+    name: 'userId',
+    required: false,
+    description: 'UUID của người chơi (dành cho Game Server hoặc Admin)',
+  })
+  @ApiResponse({ status: 200, description: 'Lấy danh sách trang bị thành công' })
+  getEquippedItems(
+    @CurrentUser() user: any,
+    @Query('userId') queryUserId?: string,
+  ) {
+    const targetUserId =
+      queryUserId && (user.role === 'admin' || user.role === 'game_server')
+        ? queryUserId
+        : user.userId;
+    return this.inventoryService.getEquippedItems(targetUserId);
   }
 
   // 2. PATCH /api/inventory/equip - Trang bị vật phẩm (đặt trước :categoryId)
