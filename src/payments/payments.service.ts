@@ -1,0 +1,407 @@
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+  Logger,
+  InternalServerErrorException,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { PrismaService } from '../prisma/prisma.service';
+import { CurrencyService } from '../currency/currency.service';
+import { PayOS } from '@payos/node';
+import {
+  GEM_PACKAGES,
+  calculateGemsFromAmount,
+  GemPackage,
+} from './payments.constants';
+import { CreatePaymentDto } from './dto/create-payment.dto';
+import { Prisma } from '@prisma/client';
+
+@Injectable()
+export class PaymentsService {
+  private readonly logger = new Logger('PaymentsService');
+  private readonly payOS: PayOS;
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly configService: ConfigService,
+    private readonly currencyService: CurrencyService,
+  ) {
+    const clientId = this.configService.get<string>('PAYOS_CLIENT_ID');
+    const apiKey = this.configService.get<string>('PAYOS_API_KEY');
+    const checksumKey = this.configService.get<string>('PAYOS_CHECKSUM_KEY');
+
+    if (!clientId || !apiKey || !checksumKey) {
+      this.logger.error('❌ Thiếu cấu hình biến môi trường PAYOS trong .env!');
+      throw new InternalServerErrorException('Cấu hình PayOS chưa đầy đủ');
+    }
+
+    this.payOS = new PayOS({
+      clientId,
+      apiKey,
+      checksumKey,
+    });
+
+    this.logger.log('💳 Khởi tạo PayOS Client thành công');
+  }
+
+  // =========================================================================
+  // 1. GET /api/payments/packages - Lấy danh sách gói nạp Gems
+  // =========================================================================
+  getGemPackages(): { packages: GemPackage[]; conversionRateText: string } {
+    return {
+      packages: GEM_PACKAGES,
+      conversionRateText: 'Tỷ lệ cơ bản: 1.000 VNĐ = 5 Gems (Nạp càng nhiều thưởng càng cao)',
+    };
+  }
+
+  // =========================================================================
+  // 2. POST /api/payments - Tạo đơn nạp tiền & Link thanh toán PayOS (All-in-one)
+  // =========================================================================
+  async createPayment(userId: string, dto: CreatePaymentDto) {
+    this.logger.log(`[PAYMENT-CREATE] 🚀 Người chơi ${userId} yêu cầu tạo đơn nạp tiền`);
+
+    // Kiểm tra người chơi có tồn tại không
+    const user = await this.prisma.users.findUnique({
+      where: { id: userId },
+      select: { id: true, username: true, display_name: true },
+    });
+
+    if (!user) {
+      this.logger.warn(`[PAYMENT-CREATE] ❌ Không tìm thấy User ID: ${userId}`);
+      throw new NotFoundException('Không tìm thấy người chơi');
+    }
+
+    let finalAmount = 0;
+    let finalGems = 0;
+    let packageName = 'Nạp tùy chọn';
+
+    if (dto.packageId) {
+      const selectedPackage = GEM_PACKAGES.find((p) => p.id === dto.packageId);
+      if (!selectedPackage) {
+        throw new BadRequestException(`Gói nạp "${dto.packageId}" không hợp lệ`);
+      }
+      finalAmount = selectedPackage.amountVnd;
+      finalGems = selectedPackage.totalGems;
+      packageName = selectedPackage.name;
+    } else if (dto.amount) {
+      if (dto.amount < 10000) {
+        throw new BadRequestException('Số tiền nạp tối thiểu là 10.000 VNĐ');
+      }
+      finalAmount = Math.round(dto.amount);
+      const calculated = calculateGemsFromAmount(finalAmount);
+      finalGems = calculated.totalGems;
+      packageName = `Nạp ${finalAmount.toLocaleString('vi-VN')}đ`;
+    } else {
+      throw new BadRequestException('Vui lòng chọn mã gói nạp (packageId) hoặc nhập số tiền (amount)');
+    }
+
+    // Tạo mã orderCode duy nhất (PayOS quy định orderCode là số nguyên an toàn)
+    // Dùng timestamp kết hợp 4 số ngẫu nhiên đảm bảo tính duy nhất và không bị trùng
+    const orderCode = Number(Date.now().toString().slice(-6) + Math.floor(1000 + Math.random() * 9000));
+
+    const returnUrl =
+      dto.returnUrl ||
+      this.configService.get<string>('PAYOS_RETURN_URL') ||
+      'https://truongnguyen.me/successfulpayment';
+
+    const cancelUrl =
+      dto.cancelUrl ||
+      this.configService.get<string>('PAYOS_CANCEL_URL') ||
+      'https://truongnguyen.me/payment/cancel';
+
+    // Mô tả giao dịch cho PayOS (giới hạn tối đa 25 ký tự không dấu)
+    const description = `NAP ${finalGems} GEMS`.slice(0, 25);
+
+    this.logger.log(
+      `[PAYMENT-CREATE] 📝 Tạo đơn nạp OrderCode: ${orderCode} | ${finalAmount} VNĐ -> ${finalGems} Gems`,
+    );
+
+    // 1. Lưu bản ghi vào bảng payments trong Database
+    const payment = await this.prisma.payments.create({
+      data: {
+        user_id: userId,
+        gateway_transaction_id: String(orderCode),
+        amount: new Prisma.Decimal(finalAmount),
+        fiat_currency: 'VND',
+        gem_amount: finalGems,
+        status: 'pending',
+      },
+    });
+
+    try {
+      // 2. Gọi PayOS tạo Payment Link (VietQR)
+      const paymentResponse = await this.payOS.paymentRequests.create({
+        orderCode,
+        amount: finalAmount,
+        description,
+        cancelUrl,
+        returnUrl,
+        items: [
+          {
+            name: `${finalGems} Gems (${packageName})`,
+            quantity: 1,
+            price: finalAmount,
+          },
+        ],
+      });
+
+      this.logger.log(
+        `[PAYMENT-CREATE] ✅ Tạo link thanh toán PayOS thành công! CheckoutUrl: ${paymentResponse.checkoutUrl}`,
+      );
+
+      return {
+        success: true,
+        transactionId: payment.id,
+        orderCode,
+        amount: finalAmount,
+        gemAmount: finalGems,
+        packageName,
+        description,
+        checkoutUrl: paymentResponse.checkoutUrl,
+        qrCode: paymentResponse.qrCode,
+        accountName: paymentResponse.accountName,
+        accountNumber: paymentResponse.accountNumber,
+        bin: paymentResponse.bin,
+        status: 'pending',
+        returnUrl,
+        cancelUrl,
+      };
+    } catch (error: any) {
+      this.logger.error(`[PAYMENT-CREATE] ❌ Lỗi khi gọi PayOS: ${error?.message || error}`);
+      // Đánh dấu đơn hàng thất bại nếu không tạo được link PayOS
+      await this.prisma.payments.update({
+        where: { id: payment.id },
+        data: { status: 'failed' },
+      });
+      throw new BadRequestException(`Không thể khởi tạo thanh toán với PayOS: ${error?.message || 'Lỗi không xác định'}`);
+    }
+  }
+
+  // =========================================================================
+  // 3. Internal Service: Verify Payment (Xác thực chữ ký dữ liệu Webhook từ PayOS)
+  // =========================================================================
+  async verifyPayment(webhookBody: any): Promise<any> {
+    try {
+      const verifiedData = await this.payOS.webhooks.verify(webhookBody);
+      return verifiedData;
+    } catch (error: any) {
+      this.logger.error(`[PAYMENT-VERIFY] ❌ Chữ ký Webhook không hợp lệ: ${error?.message || error}`);
+      throw new BadRequestException('Chữ ký Webhook PayOS không hợp lệ');
+    }
+  }
+
+  // =========================================================================
+  // 4. Internal Service: Add Purchased Gem (Cộng Gems vào ví người chơi)
+  // =========================================================================
+  async addPurchasedGem(orderCode: number | string, webhookData?: any) {
+    const orderCodeStr = String(orderCode);
+    this.logger.log(`[PAYMENT-ADD-GEM] 💎 Xử lý cộng Gems cho OrderCode: ${orderCodeStr}`);
+
+    const payment = await this.prisma.payments.findUnique({
+      where: { gateway_transaction_id: orderCodeStr },
+      include: {
+        users: {
+          select: { id: true, username: true },
+        },
+      },
+    });
+
+    if (!payment) {
+      this.logger.warn(`[PAYMENT-ADD-GEM] ❌ Không tìm thấy bản ghi nạp tiền với OrderCode: ${orderCodeStr}`);
+      throw new NotFoundException(`Không tìm thấy đơn nạp với mã ${orderCodeStr}`);
+    }
+
+    if (payment.status === 'completed') {
+      this.logger.log(`[PAYMENT-ADD-GEM] ℹ️ Đơn nạp #${orderCodeStr} đã hoàn tất trước đó (Idempotent)`);
+      return {
+        alreadyProcessed: true,
+        payment,
+      };
+    }
+
+    // Thực hiện cộng Gems & cập nhật trạng thái đơn hàng trong DB Transaction
+    return this.prisma.$transaction(async (tx) => {
+      // 1. Cập nhật trạng thái payment thành completed
+      const updatedPayment = await tx.payments.update({
+        where: { id: payment.id },
+        data: {
+          status: 'completed',
+          updated_at: new Date(),
+        },
+      });
+
+      // 2. Tự động cộng Gems vào ví người chơi
+      const updatedWallet = await tx.wallets.upsert({
+        where: { user_id: payment.user_id! },
+        update: {
+          gems: { increment: payment.gem_amount },
+          updated_at: new Date(),
+        },
+        create: {
+          user_id: payment.user_id!,
+          coins: 0,
+          gems: payment.gem_amount,
+          updated_at: new Date(),
+        },
+      });
+
+      this.logger.log(
+        `[PAYMENT-ADD-GEM] 🎉 Đã cộng ${payment.gem_amount} Gems cho User ${payment.users?.username} (${payment.user_id}). Số dư mới: ${updatedWallet.gems} Gems`,
+      );
+
+      return {
+        success: true,
+        orderCode: orderCodeStr,
+        userId: payment.user_id,
+        gemsAdded: payment.gem_amount,
+        newGemsBalance: updatedWallet.gems,
+        payment: updatedPayment,
+      };
+    });
+  }
+
+  // =========================================================================
+  // 5. POST /api/payments/webhook - Nhận Webhook từ PayOS
+  // =========================================================================
+  async handleWebhook(webhookBody: any) {
+    this.logger.log(`[PAYMENT-WEBHOOK] 📩 Nhận Webhook từ PayOS`);
+
+    // 1. Xác thực chữ ký webhook
+    const verifiedData = await this.verifyPayment(webhookBody);
+
+    // Kiểm tra xem có phải webhook test của PayOS khi đăng ký webhook URL không
+    if (webhookBody.desc === 'Webhook test' || verifiedData.orderCode === 123) {
+      this.logger.log(`[PAYMENT-WEBHOOK] ✅ Webhook test xác nhận thành công`);
+      return { success: true, message: 'Webhook test received successfully' };
+    }
+
+    // 2. Nếu thanh toán thành công (code '00')
+    if (webhookBody.code === '00') {
+      const result = await this.addPurchasedGem(verifiedData.orderCode, verifiedData);
+      return {
+        success: true,
+        message: 'Xử lý thanh toán và cộng Gems thành công',
+        data: result,
+      };
+    } else {
+      this.logger.warn(
+        `[PAYMENT-WEBHOOK] ⚠️ Giao dịch #${verifiedData.orderCode} không thành công (Code: ${webhookBody.code})`,
+      );
+      // Đánh dấu đơn hàng thất bại
+      await this.prisma.payments.updateMany({
+        where: { gateway_transaction_id: String(verifiedData.orderCode) },
+        data: { status: 'failed', updated_at: new Date() },
+      });
+      return { success: false, message: 'Giao dịch không thành công' };
+    }
+  }
+
+  // =========================================================================
+  // 6. GET /api/payments/{transactionId} - Tra cứu chi tiết đơn hàng
+  // =========================================================================
+  async getPaymentDetail(userId: string, transactionId: string) {
+    this.logger.log(`[PAYMENT-DETAIL] 🔍 Tra cứu đơn nạp ID: ${transactionId} của User: ${userId}`);
+
+    // Kiểm tra định dạng UUID hợp lệ trước khi query trường id (@db.Uuid)
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(transactionId);
+
+    const payment = await this.prisma.payments.findFirst({
+      where: isUuid
+        ? {
+            OR: [
+              { id: transactionId },
+              { gateway_transaction_id: transactionId },
+            ],
+            user_id: userId,
+          }
+        : {
+            gateway_transaction_id: transactionId,
+            user_id: userId,
+          },
+    });
+
+    if (!payment) {
+      throw new NotFoundException('Không tìm thấy giao dịch nạp tiền');
+    }
+
+    // Nếu đơn hàng vẫn ở trạng thái pending, chủ động gọi PayOS để đồng bộ nếu người chơi đã trả
+    if (payment.status === 'pending' && payment.gateway_transaction_id) {
+      try {
+        const payosOrder = await this.payOS.paymentRequests.get(
+          Number(payment.gateway_transaction_id),
+        );
+
+        if (payosOrder.status === 'PAID') {
+          this.logger.log(`[PAYMENT-DETAIL] 🔄 Phát hiện đơn #${payment.gateway_transaction_id} đã PAID trên PayOS! Kích hoạt cộng Gems ngay...`);
+          await this.addPurchasedGem(payment.gateway_transaction_id);
+          // Cập nhật lại đối tượng trả về
+          payment.status = 'completed';
+        } else if (payosOrder.status === 'CANCELLED') {
+          await this.prisma.payments.update({
+            where: { id: payment.id },
+            data: { status: 'cancelled' },
+          });
+          payment.status = 'cancelled';
+        }
+      } catch (err: any) {
+        this.logger.debug(`Không thể đồng bộ PayOS trực tiếp: ${err?.message}`);
+      }
+    }
+
+    return {
+      transactionId: payment.id,
+      orderCode: payment.gateway_transaction_id,
+      amount: payment.amount,
+      currency: payment.fiat_currency,
+      gemAmount: payment.gem_amount,
+      status: payment.status,
+      createdAt: payment.created_at,
+      updatedAt: payment.updated_at,
+    };
+  }
+
+  // =========================================================================
+  // 7. GET /api/payments/history - Xem lịch sử nạp tiền của người chơi
+  // =========================================================================
+  async getPaymentHistory(userId: string, page = 1, limit = 20) {
+    this.logger.log(`[PAYMENT-HISTORY] 📜 Lấy lịch sử nạp tiền của User ID: ${userId} (Page: ${page})`);
+
+    const skip = (page - 1) * limit;
+
+    const [total, payments] = await Promise.all([
+      this.prisma.payments.count({ where: { user_id: userId } }),
+      this.prisma.payments.findMany({
+        where: { user_id: userId },
+        skip,
+        take: limit,
+        orderBy: { created_at: 'desc' },
+      }),
+    ]);
+
+    return {
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+      data: payments.map((p) => ({
+        transactionId: p.id,
+        orderCode: p.gateway_transaction_id,
+        amount: p.amount,
+        currency: p.fiat_currency,
+        gemAmount: p.gem_amount,
+        status: p.status,
+        createdAt: p.created_at,
+        updatedAt: p.updated_at,
+      })),
+    };
+  }
+
+  // =========================================================================
+  // Helper: Đăng ký Webhook URL với PayOS (Tùy chọn)
+  // =========================================================================
+  async confirmWebhookUrl(webhookUrl: string) {
+    this.logger.log(`[PAYMENT-WEBHOOK-CONFIRM] 🔗 Đăng ký Webhook URL: ${webhookUrl}`);
+    return this.payOS.webhooks.confirm(webhookUrl);
+  }
+}

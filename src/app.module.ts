@@ -13,6 +13,7 @@ import { MapsModule } from './maps/maps.module';
 import { GameServersModule } from './game-servers/game-servers.module';
 import { AppVersionsModule } from './app-versions/app-versions.module';
 import { CurrencyModule } from './currency/currency.module';
+import { PaymentsModule } from './payments/payments.module';
 
 @Module({
   imports: [
@@ -36,6 +37,7 @@ import { CurrencyModule } from './currency/currency.module';
     GameServersModule,
     AppVersionsModule,
     CurrencyModule,
+    PaymentsModule,
   ],
   controllers: [AppController],
   providers: [AppService],
