@@ -2,6 +2,7 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
+  ConflictException,
   Logger,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
@@ -173,11 +174,24 @@ export class AdminService {
 
   // 4. POST /api/admin/categories - Tạo danh mục vật phẩm
   async createCategory(dto: CreateCategoryDto) {
-    this.logger.log(`[ADMIN-CATEGORY] 📁 Tạo danh mục mới: "${dto.name}"`);
+    const cleanName = dto.name.trim();
+    this.logger.log(`[ADMIN-CATEGORY] 📁 Tạo danh mục mới: "${cleanName}"`);
+
+    // Kiểm tra tên danh mục đã tồn tại chưa (không phân biệt hoa/thường)
+    const existing = await this.prisma.categories.findFirst({
+      where: {
+        name: { equals: cleanName, mode: 'insensitive' },
+      },
+    });
+
+    if (existing) {
+      this.logger.warn(`[ADMIN-CATEGORY] ❌ Trùng tên: Danh mục "${cleanName}" đã tồn tại!`);
+      throw new ConflictException(`Danh mục với tên "${cleanName}" đã tồn tại`);
+    }
 
     const category = await this.prisma.categories.create({
       data: {
-        name: dto.name,
+        name: cleanName,
         description: dto.description,
         is_active: dto.isActive ?? true,
       },
@@ -200,10 +214,27 @@ export class AdminService {
       throw new NotFoundException('Không tìm thấy danh mục');
     }
 
+    let cleanName: string | undefined;
+    if (dto.name !== undefined) {
+      cleanName = dto.name.trim();
+      // Kiểm tra tên mới có bị trùng với danh mục khác không
+      const duplicate = await this.prisma.categories.findFirst({
+        where: {
+          name: { equals: cleanName, mode: 'insensitive' },
+          id: { not: categoryId },
+        },
+      });
+
+      if (duplicate) {
+        this.logger.warn(`[ADMIN-CATEGORY] ❌ Trùng tên: Danh mục "${cleanName}" đã được sử dụng!`);
+        throw new ConflictException(`Tên danh mục "${cleanName}" đã được sử dụng`);
+      }
+    }
+
     const updated = await this.prisma.categories.update({
       where: { id: categoryId },
       data: {
-        ...(dto.name && { name: dto.name }),
+        ...(cleanName !== undefined && { name: cleanName }),
         ...(dto.description !== undefined && { description: dto.description }),
         ...(dto.isActive !== undefined && { is_active: dto.isActive }),
       },
@@ -215,9 +246,22 @@ export class AdminService {
 
   // 6. POST /api/admin/items - Tạo vật phẩm mới trong Shop
   async createItem(dto: CreateItemDto) {
+    const cleanName = dto.name.trim();
     this.logger.log(
-      `[ADMIN-ITEM] 🎁 Tạo vật phẩm mới: "${dto.name}" | Giá: ${dto.price} ${dto.currencyType || 'coins'}`,
+      `[ADMIN-ITEM] 🎁 Tạo vật phẩm mới: "${cleanName}" | Giá: ${dto.price} ${dto.currencyType || 'coins'}`,
     );
+
+    // Kiểm tra tên vật phẩm đã tồn tại chưa (không phân biệt hoa/thường)
+    const existing = await this.prisma.items.findFirst({
+      where: {
+        name: { equals: cleanName, mode: 'insensitive' },
+      },
+    });
+
+    if (existing) {
+      this.logger.warn(`[ADMIN-ITEM] ❌ Trùng tên: Vật phẩm "${cleanName}" đã tồn tại trong Shop!`);
+      throw new ConflictException(`Vật phẩm với tên "${cleanName}" đã tồn tại trong Shop`);
+    }
 
     if (dto.categoryId) {
       const cat = await this.prisma.categories.findUnique({
@@ -230,7 +274,7 @@ export class AdminService {
 
     const item = await this.prisma.items.create({
       data: {
-        name: dto.name,
+        name: cleanName,
         category_id: dto.categoryId,
         item_type: dto.itemType || 'weapon',
         price: dto.price,
@@ -256,10 +300,36 @@ export class AdminService {
       throw new NotFoundException('Không tìm thấy vật phẩm');
     }
 
+    let cleanName: string | undefined;
+    if (dto.name !== undefined) {
+      cleanName = dto.name.trim();
+      // Kiểm tra tên mới có bị trùng với vật phẩm khác không
+      const duplicate = await this.prisma.items.findFirst({
+        where: {
+          name: { equals: cleanName, mode: 'insensitive' },
+          id: { not: itemId },
+        },
+      });
+
+      if (duplicate) {
+        this.logger.warn(`[ADMIN-ITEM] ❌ Trùng tên: Vật phẩm "${cleanName}" đã được sử dụng!`);
+        throw new ConflictException(`Tên vật phẩm "${cleanName}" đã được sử dụng`);
+      }
+    }
+
+    if (dto.categoryId) {
+      const cat = await this.prisma.categories.findUnique({
+        where: { id: dto.categoryId },
+      });
+      if (!cat) {
+        throw new BadRequestException(`Danh mục với ID ${dto.categoryId} không tồn tại`);
+      }
+    }
+
     const updated = await this.prisma.items.update({
       where: { id: itemId },
       data: {
-        ...(dto.name && { name: dto.name }),
+        ...(cleanName !== undefined && { name: cleanName }),
         ...(dto.categoryId !== undefined && { category_id: dto.categoryId }),
         ...(dto.itemType && { item_type: dto.itemType }),
         ...(dto.price !== undefined && { price: dto.price }),

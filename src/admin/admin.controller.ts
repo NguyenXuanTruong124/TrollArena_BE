@@ -84,6 +84,7 @@ export class AdminController {
   @Post('categories')
   @ApiOperation({ summary: 'Tạo mới danh mục vật phẩm (Admin Create Category)' })
   @ApiResponse({ status: 201, description: 'Tạo danh mục thành công' })
+  @ApiResponse({ status: 409, description: 'Tên danh mục đã tồn tại' })
   createCategory(@Body() dto: CreateCategoryDto) {
     return this.adminService.createCategory(dto);
   }
@@ -93,6 +94,7 @@ export class AdminController {
   @ApiOperation({ summary: 'Cập nhật danh mục vật phẩm (Admin Update Category)' })
   @ApiParam({ name: 'categoryId', description: 'UUID của danh mục' })
   @ApiResponse({ status: 200, description: 'Cập nhật danh mục thành công' })
+  @ApiResponse({ status: 409, description: 'Tên danh mục đã được sử dụng' })
   updateCategory(
     @Param('categoryId') categoryId: string,
     @Body() dto: UpdateCategoryDto,
@@ -104,6 +106,7 @@ export class AdminController {
   @Post('items')
   @ApiOperation({ summary: 'Tạo mới vật phẩm trong Shop (Admin Create Item)' })
   @ApiResponse({ status: 201, description: 'Tạo vật phẩm thành công' })
+  @ApiResponse({ status: 409, description: 'Tên vật phẩm đã tồn tại trong Shop' })
   createItem(@Body() dto: CreateItemDto) {
     return this.adminService.createItem(dto);
   }
@@ -113,6 +116,7 @@ export class AdminController {
   @ApiOperation({ summary: 'Cập nhật thông tin vật phẩm (Admin Update Item)' })
   @ApiParam({ name: 'itemId', description: 'UUID của vật phẩm' })
   @ApiResponse({ status: 200, description: 'Cập nhật vật phẩm thành công' })
+  @ApiResponse({ status: 409, description: 'Tên vật phẩm đã được sử dụng' })
   updateItem(
     @Param('itemId') itemId: string,
     @Body() dto: UpdateItemDto,
