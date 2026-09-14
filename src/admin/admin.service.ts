@@ -268,7 +268,8 @@ export class AdminService {
         where: { id: dto.categoryId },
       });
       if (!cat) {
-        throw new BadRequestException(`Danh mục với ID ${dto.categoryId} không tồn tại`);
+        this.logger.warn(`[ADMIN-ITEM] ❌ Không tìm thấy categoryId: "${dto.categoryId}"`);
+        throw new NotFoundException(`Không tìm thấy categoryId (Danh mục không tồn tại)`);
       }
     }
 
@@ -322,7 +323,8 @@ export class AdminService {
         where: { id: dto.categoryId },
       });
       if (!cat) {
-        throw new BadRequestException(`Danh mục với ID ${dto.categoryId} không tồn tại`);
+        this.logger.warn(`[ADMIN-ITEM] ❌ Không tìm thấy categoryId: "${dto.categoryId}"`);
+        throw new NotFoundException(`Không tìm thấy categoryId (Danh mục không tồn tại)`);
       }
     }
 
