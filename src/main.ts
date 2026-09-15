@@ -82,14 +82,11 @@ async function bootstrap() {
   // 7. Lắng nghe Port trên tất cả các network interfaces (0.0.0.0)
   await app.listen(port, host);
 
+  const urls = parsedOrigins ?? [`http://localhost:${port}`];
   logger.log(`🎮 Game API Server đang chạy tại:`);
-  logger.log(`   - Local:   http://localhost:${port}/api`);
-  logger.log(`   - LAN:     http://192.168.1.51:${port}/api`);
-  logger.log(`   - Domain:  https://truongnguyen.me/api`);
+  urls.forEach((url) => logger.log(`   - ${url}/api`));
   logger.log(`📚 Swagger Docs:`);
-  logger.log(`   - Local:   http://localhost:${port}/docs`);
-  logger.log(`   - LAN:     http://192.168.1.51:${port}/docs`);
-  logger.log(`   - Domain:  https://truongnguyen.me/docs`);
+  urls.forEach((url) => logger.log(`   - ${url}/docs`));
 }
 
 bootstrap();
