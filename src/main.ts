@@ -15,10 +15,19 @@ async function bootstrap() {
   app.setGlobalPrefix('api');
 
   // 2. Bật CORS cho Unity & Web Dashboard
+  // CORS_ORIGINS: danh sách URL phân cách bằng dấu phẩy
+  // Ví dụ: http://localhost:3000,https://truongnguyen.me
+  const corsOriginsEnv = configService.get<string>('CORS_ORIGINS', '*');
+
+  const parsedOrigins =
+    corsOriginsEnv === '*'
+      ? null
+      : corsOriginsEnv.split(',').map((url) => url.trim());
+
   app.enableCors({
-    origin: '*',
+    origin: parsedOrigins ?? '*',
     methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
-    credentials: true,
+    credentials: corsOriginsEnv !== '*',
   });
 
   // 3. Validation Pipe toàn cục (class-validator)
@@ -40,24 +49,32 @@ async function bootstrap() {
   const port = configService.get<number>('PORT', 3000);
   const host = configService.get<string>('HOST', '0.0.0.0');
 
-  const swaggerConfig = new DocumentBuilder()
+  // Dùng lại parsedOrigins cho Swagger servers
+  const swaggerServers = parsedOrigins ?? [`http://localhost:${port}`];
+
+  let swaggerBuilder = new DocumentBuilder()
     .setTitle('TrollArena Game API')
-    .setDescription('Tài liệu API hệ thống Game TrollArena (Auth, Shop, Matches, Users, Payments)')
-    .setVersion('1.0')
-    .addServer(`http://localhost:${port}`, 'Localhost')
-    .addServer(`http://192.168.1.51:${port}`, 'Mạng LAN (192.168.1.51)')
-    .addServer('https://truongnguyen.me', 'Domain (truongnguyen.me)')
-    .addBearerAuth(
-      {
-        type: 'http',
-        scheme: 'bearer',
-        bearerFormat: 'JWT',
-        name: 'Authorization',
-        in: 'header',
-      },
-      'jwt',
+    .setDescription(
+      'Tài liệu API hệ thống Game TrollArena (Auth, Shop, Matches, Users, Payments)',
     )
-    .build();
+    .setVersion('1.0');
+
+  swaggerServers.forEach((url) => {
+    swaggerBuilder = swaggerBuilder.addServer(url);
+  });
+
+  swaggerBuilder = swaggerBuilder.addBearerAuth(
+    {
+      type: 'http',
+      scheme: 'bearer',
+      bearerFormat: 'JWT',
+      name: 'Authorization',
+      in: 'header',
+    },
+    'jwt',
+  );
+
+  const swaggerConfig = swaggerBuilder.build();
 
   const document = SwaggerModule.createDocument(app, swaggerConfig);
   SwaggerModule.setup('docs', app, document);
