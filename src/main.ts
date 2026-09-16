@@ -15,19 +15,53 @@ async function bootstrap() {
   app.setGlobalPrefix('api');
 
   // 2. Bật CORS cho Unity & Web Dashboard
-  // CORS_ORIGINS: danh sách URL phân cách bằng dấu phẩy
-  // Ví dụ: http://localhost:3000,https://truongnguyen.me
-  const corsOriginsEnv = configService.get<string>('CORS_ORIGINS', '*');
+  // Đọc danh sách origin cho phép từ biến môi trường: FRONTEND_URL, CLIENT_URL, CORS_ORIGINS
+  const envOrigins = [
+    configService.get<string>('FRONTEND_URL', ''),
+    configService.get<string>('CLIENT_URL', ''),
+    configService.get<string>('CORS_ORIGINS', ''),
+  ]
+    .flatMap((val) => val.split(','))
+    .map((url) => url.trim().replace(/\/+$/, ''))
+    .filter((url) => url.length > 0);
 
-  const parsedOrigins =
-    corsOriginsEnv === '*'
-      ? null
-      : corsOriginsEnv.split(',').map((url) => url.trim());
+  // Loại bỏ trùng lặp
+  const allowedOrigins = Array.from(new Set(envOrigins));
 
   app.enableCors({
-    origin: parsedOrigins ?? '*',
-    methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
-    credentials: corsOriginsEnv !== '*',
+    origin: (requestOrigin, callback) => {
+      // Cho phép request không có origin (Unity native build, mobile app, cURL, Postman, server-to-server webhook)
+      if (!requestOrigin) {
+        return callback(null, true);
+      }
+
+      const normalizedOrigin = requestOrigin.replace(/\/+$/, '');
+      const isAllowed = allowedOrigins.some((allowed) => {
+        const normalizedAllowed = allowed.replace(/\/+$/, '');
+        return (
+          normalizedAllowed === '*' ||
+          normalizedAllowed.toLowerCase() === normalizedOrigin.toLowerCase()
+        );
+      });
+
+      if (isAllowed) {
+        return callback(null, true);
+      }
+
+      logger.warn(`🚫 CORS blocked request from origin: ${requestOrigin}`);
+      return callback(new Error(`Origin ${requestOrigin} not allowed by CORS`));
+    },
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS', 'HEAD'],
+    allowedHeaders: [
+      'Authorization',
+      'Content-Type',
+      'Accept',
+      'X-Requested-With',
+      'Origin',
+    ],
+    credentials: true,
+    preflightContinue: false,
+    optionsSuccessStatus: 204,
   });
 
   // 3. Validation Pipe toàn cục (class-validator)
@@ -49,8 +83,22 @@ async function bootstrap() {
   const port = configService.get<number>('PORT', 3000);
   const host = configService.get<string>('HOST', '0.0.0.0');
 
-  // Dùng lại parsedOrigins cho Swagger servers
-  const swaggerServers = parsedOrigins ?? [`http://localhost:${port}`];
+  // Swagger servers chỉ lấy các URL Backend API (lọc bỏ các port frontend nếu có)
+  const rawSwaggerServers = configService
+    .get<string>(
+      'SWAGGER_SERVERS',
+      configService.get<string>('CORS_ORIGINS', ''),
+    )
+    .split(',')
+    .map((s) => s.trim().replace(/\/+$/, ''))
+    .filter(
+      (s) => s.length > 0 && !s.includes(':5173') && !s.includes(':5174'),
+    );
+
+  const swaggerServers =
+    rawSwaggerServers.length > 0
+      ? rawSwaggerServers
+      : [`http://localhost:${port}`];
 
   let swaggerBuilder = new DocumentBuilder()
     .setTitle('TrollArena Game API')
@@ -77,16 +125,37 @@ async function bootstrap() {
   const swaggerConfig = swaggerBuilder.build();
 
   const document = SwaggerModule.createDocument(app, swaggerConfig);
-  SwaggerModule.setup('docs', app, document);
+  SwaggerModule.setup('docs', app, document, {
+    customJsStr: `
+      // Tự động chọn server khớp với URL đang truy cập
+      (function autoSelectServer() {
+        const trySelect = () => {
+          const select = document.querySelector('.servers select');
+          if (!select) { setTimeout(trySelect, 300); return; }
+
+          const origin = window.location.origin;
+          const match = Array.from(select.options).find(
+            (opt) => origin === opt.value || origin.startsWith(opt.value)
+          );
+          if (match && select.value !== match.value) {
+            select.value = match.value;
+            select.dispatchEvent(new Event('change'));
+          }
+        };
+        // Chờ Swagger UI render xong
+        window.addEventListener('load', () => setTimeout(trySelect, 800));
+      })();
+    `,
+  });
 
   // 7. Lắng nghe Port trên tất cả các network interfaces (0.0.0.0)
   await app.listen(port, host);
 
-  const urls = parsedOrigins ?? [`http://localhost:${port}`];
   logger.log(`🎮 Game API Server đang chạy tại:`);
-  urls.forEach((url) => logger.log(`   - ${url}/api`));
+  swaggerServers.forEach((url) => logger.log(`   - ${url}/api`));
   logger.log(`📚 Swagger Docs:`);
-  urls.forEach((url) => logger.log(`   - ${url}/docs`));
+  swaggerServers.forEach((url) => logger.log(`   - ${url}/docs`));
+  logger.log(`🌐 CORS Allowed Origins: ${allowedOrigins.join(', ')}`);
 }
 
 bootstrap();
