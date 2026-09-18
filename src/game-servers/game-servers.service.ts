@@ -199,6 +199,28 @@ export class GameServersService {
       }
     }
 
+    // Validate số lượng người chơi nếu có cập nhật
+    const targetMaxPlayers =
+      dto.maxPlayers !== undefined ? dto.maxPlayers : (existing.max_players ?? 4);
+    const targetCurrentPlayers =
+      dto.currentPlayers !== undefined
+        ? dto.currentPlayers
+        : (existing.current_players ?? 0);
+
+    if (targetCurrentPlayers < 0) {
+      throw new BadRequestException('Số lượng người chơi hiện tại không thể nhỏ hơn 0');
+    }
+
+    if (targetMaxPlayers <= 0) {
+      throw new BadRequestException('Số lượng người chơi tối đa phải lớn hơn 0');
+    }
+
+    if (targetCurrentPlayers > targetMaxPlayers) {
+      throw new BadRequestException(
+        `Số lượng người chơi hiện tại (${targetCurrentPlayers}) vượt quá số lượng cho phép tối đa của máy chủ (${targetMaxPlayers})`,
+      );
+    }
+
     const updated = await this.prisma.game_servers.update({
       where: { id },
       data: {
@@ -274,12 +296,36 @@ export class GameServersService {
       throw new NotFoundException('Máy chủ không tồn tại');
     }
 
+    if (
+      currentPlayers !== undefined &&
+      currentPlayers !== null &&
+      !isNaN(currentPlayers)
+    ) {
+      if (currentPlayers < 0) {
+        throw new BadRequestException(
+          'Số lượng người chơi hiện tại không hợp lệ (không thể nhỏ hơn 0)',
+        );
+      }
+
+      const maxPlayers = existing.max_players ?? 4;
+      if (currentPlayers > maxPlayers) {
+        this.logger.warn(
+          `[SERVER-HEARTBEAT] ❌ Vượt quá sức chứa tối đa: Server ID ${id} (Current: ${currentPlayers} > Max: ${maxPlayers})`,
+        );
+        throw new BadRequestException(
+          `Số lượng người chơi hiện tại (${currentPlayers}) vượt quá số lượng cho phép tối đa của máy chủ (${maxPlayers})`,
+        );
+      }
+    }
+
     const updated = await this.prisma.game_servers.update({
       where: { id },
       data: {
         last_heartbeat: new Date(),
         status: 'online',
-        ...(currentPlayers !== undefined && { current_players: currentPlayers }),
+        ...(currentPlayers !== undefined &&
+          currentPlayers !== null &&
+          !isNaN(currentPlayers) && { current_players: currentPlayers }),
       },
     });
 

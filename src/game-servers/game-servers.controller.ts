@@ -20,6 +20,7 @@ import {
 import { GameServersService } from './game-servers.service';
 import { CreateGameServerDto } from './dto/create-game-server.dto';
 import { UpdateGameServerDto } from './dto/update-game-server.dto';
+import { HeartbeatDto } from './dto/heartbeat.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -119,16 +120,23 @@ export class GameServersController {
     description: 'Game Server định kỳ gọi để cập nhật thời gian hoạt động và số lượng người chơi đang kết nối',
   })
   @ApiParam({ name: 'serverId', description: 'UUID của máy chủ' })
-  @ApiQuery({ name: 'currentPlayers', required: false, example: 2 })
+  @ApiQuery({ name: 'currentPlayers', required: false, example: 2, description: 'Số người chơi đang kết nối' })
   @ApiResponse({ status: 200, description: 'Ghi nhận heartbeat thành công' })
+  @ApiResponse({ status: 400, description: 'Số lượng người chơi vượt quá sức chứa tối đa của server' })
+  @ApiResponse({ status: 404, description: 'Máy chủ không tồn tại' })
   heartbeat(
     @Param('serverId') serverId: string,
-    @Query('currentPlayers') currentPlayers?: string,
+    @Query('currentPlayers') queryCurrentPlayers?: string,
+    @Body() bodyDto?: HeartbeatDto,
   ) {
-    return this.gameServersService.heartbeat(
-      serverId,
-      currentPlayers !== undefined ? Number(currentPlayers) : undefined,
-    );
+    let players: number | undefined = undefined;
+    if (queryCurrentPlayers !== undefined && queryCurrentPlayers !== '') {
+      players = Number(queryCurrentPlayers);
+    } else if (bodyDto?.currentPlayers !== undefined) {
+      players = Number(bodyDto.currentPlayers);
+    }
+
+    return this.gameServersService.heartbeat(serverId, players);
   }
 
   @Get()
