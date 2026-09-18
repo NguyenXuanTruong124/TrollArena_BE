@@ -18,33 +18,57 @@ export class GameServersService {
   // 1. POST /api/admin/game-servers - Tạo máy chủ game mới
   // =========================================================================
   async create(dto: CreateGameServerDto) {
+    const ip = dto.ipAddress || dto.ip_address;
+    if (!ip) {
+      throw new BadRequestException('Địa chỉ IP máy chủ (ipAddress) không được để trống');
+    }
+
+    const version = dto.serverVersion || dto.server_version;
+    if (!version) {
+      throw new BadRequestException('Phiên bản máy chủ (serverVersion) không được để trống');
+    }
+
+    const maxPlayers =
+      dto.maxPlayers !== undefined
+        ? dto.maxPlayers
+        : dto.max_players !== undefined
+          ? dto.max_players
+          : 4;
+
+    const currentPlayers =
+      dto.currentPlayers !== undefined
+        ? dto.currentPlayers
+        : dto.current_players !== undefined
+          ? dto.current_players
+          : 0;
+
     this.logger.log(
-      `[SERVER-CREATE] 🖥️ Tạo game server mới: ${dto.ipAddress}:${dto.port} (Region: ${dto.region || 'asia'})`,
+      `[SERVER-CREATE] 🖥️ Tạo game server mới: ${ip}:${dto.port} (Region: ${dto.region || 'asia'})`,
     );
 
     const existing = await this.prisma.game_servers.findFirst({
       where: {
-        ip_address: dto.ipAddress,
+        ip_address: ip,
         port: dto.port,
       },
     });
 
     if (existing) {
-      this.logger.warn(`[SERVER-CREATE] ❌ Trùng lặp IP và Port: ${dto.ipAddress}:${dto.port}`);
+      this.logger.warn(`[SERVER-CREATE] ❌ Trùng lặp IP và Port: ${ip}:${dto.port}`);
       throw new BadRequestException(
-        `Máy chủ với địa chỉ ${dto.ipAddress}:${dto.port} đã tồn tại trong hệ thống`,
+        `Máy chủ với địa chỉ ${ip}:${dto.port} đã tồn tại trong hệ thống`,
       );
     }
 
     const server = await this.prisma.game_servers.create({
       data: {
-        ip_address: dto.ipAddress,
+        ip_address: ip,
         port: dto.port,
         region: dto.region || 'asia',
-        server_version: dto.serverVersion,
+        server_version: version,
         status: dto.status || 'online',
-        max_players: dto.maxPlayers ?? 4,
-        current_players: 0,
+        max_players: maxPlayers,
+        current_players: currentPlayers,
         last_heartbeat: new Date(),
       },
     });
@@ -117,29 +141,29 @@ export class GameServersService {
         currentPlayers: s.current_players,
         maxPlayers: s.max_players,
         lastHeartbeat: s.last_heartbeat,
-        totalMatchesServed: s._count.matches,
+        totalMatches: s._count?.matches || 0,
       })),
     };
   }
 
   // =========================================================================
-  // 3. GET /api/admin/game-servers/{serverId} - Chi tiết máy chủ
+  // 3. GET /api/admin/game-servers/{serverId} - Xem chi tiết máy chủ
   // =========================================================================
   async findOne(id: string) {
-    this.logger.log(`[SERVER-DETAIL] 🔍 Xem chi tiết máy chủ ID: ${id}`);
+    this.logger.log(`[SERVER-DETAIL] 🔍 Lấy chi tiết máy chủ ID: ${id}`);
 
     const server = await this.prisma.game_servers.findUnique({
       where: { id },
       include: {
         matches: {
-          take: 10,
+          take: 5,
           orderBy: { start_time: 'desc' },
           include: {
             maps: true,
+            _count: {
+              select: { match_players: true },
+            },
           },
-        },
-        _count: {
-          select: { matches: true },
         },
       },
     });
@@ -159,8 +183,15 @@ export class GameServersService {
       currentPlayers: server.current_players,
       maxPlayers: server.max_players,
       lastHeartbeat: server.last_heartbeat,
-      totalMatchesServed: server._count.matches,
-      recentMatches: server.matches,
+      recentMatches: server.matches.map((m) => ({
+        id: m.id,
+        mapName: m.maps?.name || 'Không xác định',
+        gameMode: m.game_mode,
+        status: m.status,
+        playerCount: m._count?.match_players || 0,
+        startTime: m.start_time,
+        endTime: m.end_time,
+      })),
     };
   }
 
@@ -179,33 +210,43 @@ export class GameServersService {
       throw new NotFoundException(`Không tìm thấy máy chủ với ID: ${id}`);
     }
 
-    // Kiểm tra trùng IP:Port nếu thay đổi
-    if (
-      (dto.ipAddress && dto.ipAddress !== existing.ip_address) ||
-      (dto.port && dto.port !== existing.port)
-    ) {
+    const targetIp = dto.ipAddress || dto.ip_address || existing.ip_address;
+    const targetPort = dto.port !== undefined ? dto.port : existing.port;
+
+    // Kiểm tra trùng IP:Port với máy chủ khác
+    if (targetIp !== existing.ip_address || targetPort !== existing.port) {
       const duplicate = await this.prisma.game_servers.findFirst({
         where: {
-          ip_address: dto.ipAddress || existing.ip_address,
-          port: dto.port || existing.port,
+          ip_address: targetIp,
+          port: targetPort,
           NOT: { id },
         },
       });
 
       if (duplicate) {
+        this.logger.warn(
+          `[SERVER-UPDATE] ❌ Trùng lặp địa chỉ máy chủ: ${targetIp}:${targetPort}`,
+        );
         throw new BadRequestException(
-          `Địa chỉ máy chủ ${dto.ipAddress || existing.ip_address}:${dto.port || existing.port} đã được sử dụng`,
+          `Địa chỉ máy chủ ${targetIp}:${targetPort} đã tồn tại trong hệ thống`,
         );
       }
     }
 
     // Validate số lượng người chơi nếu có cập nhật
     const targetMaxPlayers =
-      dto.maxPlayers !== undefined ? dto.maxPlayers : (existing.max_players ?? 4);
+      dto.maxPlayers !== undefined
+        ? dto.maxPlayers
+        : dto.max_players !== undefined
+          ? dto.max_players
+          : (existing.max_players ?? 4);
+
     const targetCurrentPlayers =
       dto.currentPlayers !== undefined
         ? dto.currentPlayers
-        : (existing.current_players ?? 0);
+        : dto.current_players !== undefined
+          ? dto.current_players
+          : (existing.current_players ?? 0);
 
     if (targetCurrentPlayers < 0) {
       throw new BadRequestException('Số lượng người chơi hiện tại không thể nhỏ hơn 0');
@@ -224,13 +265,15 @@ export class GameServersService {
     const updated = await this.prisma.game_servers.update({
       where: { id },
       data: {
-        ...(dto.ipAddress && { ip_address: dto.ipAddress }),
-        ...(dto.port !== undefined && { port: dto.port }),
+        ip_address: targetIp,
+        port: targetPort,
         ...(dto.region !== undefined && { region: dto.region }),
-        ...(dto.serverVersion && { server_version: dto.serverVersion }),
+        ...((dto.serverVersion || dto.server_version) && {
+          server_version: dto.serverVersion || dto.server_version,
+        }),
         ...(dto.status && { status: dto.status }),
-        ...(dto.maxPlayers !== undefined && { max_players: dto.maxPlayers }),
-        ...(dto.currentPlayers !== undefined && { current_players: dto.currentPlayers }),
+        max_players: targetMaxPlayers,
+        current_players: targetCurrentPlayers,
       },
     });
 
