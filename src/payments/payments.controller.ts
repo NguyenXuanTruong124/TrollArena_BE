@@ -121,6 +121,28 @@ export class PaymentsController {
   }
 
   // =========================================================================
+  // 6. POST /api/payments/{orderCode}/cancel - Người chơi hoặc Admin hủy đơn nạp
+  // =========================================================================
+  @Post(':orderCode/cancel')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth('jwt')
+  @ApiOperation({
+    summary: 'Hủy đơn nạp tiền (Cancel Payment)',
+    description: 'Chủ động hủy đơn nạp tiền đang ở trạng thái pending trên PayOS và cập nhật trạng thái database thành cancelled',
+  })
+  @ApiParam({ name: 'orderCode', description: 'Mã đơn hàng PayOS hoặc UUID giao dịch' })
+  @ApiResponse({ status: 200, description: 'Hủy đơn thành công' })
+  @ApiResponse({ status: 400, description: 'Đơn đã thanh toán thành công, không thể hủy' })
+  @ApiResponse({ status: 404, description: 'Không tìm thấy đơn nạp' })
+  cancelPayment(
+    @CurrentUser() user: any,
+    @Param('orderCode') orderCode: string,
+  ) {
+    const isAdmin = user.role === 'admin';
+    return this.paymentsService.cancelPayment(user.userId, orderCode, isAdmin);
+  }
+
+  // =========================================================================
   // Helper: Đăng ký Webhook URL với PayOS (Dành cho Admin)
   // =========================================================================
   @Post('confirm-webhook')

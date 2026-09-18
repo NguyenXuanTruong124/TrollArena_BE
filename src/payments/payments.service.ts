@@ -4,6 +4,7 @@ import {
   BadRequestException,
   Logger,
   InternalServerErrorException,
+  OnModuleInit,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../prisma/prisma.service';
@@ -18,7 +19,7 @@ import { CreatePaymentDto } from './dto/create-payment.dto';
 import { Prisma } from '@prisma/client';
 
 @Injectable()
-export class PaymentsService {
+export class PaymentsService implements OnModuleInit {
   private readonly logger = new Logger('PaymentsService');
   private readonly payOS: PayOS;
 
@@ -43,6 +44,20 @@ export class PaymentsService {
     });
 
     this.logger.log('💳 Khởi tạo PayOS Client thành công');
+  }
+
+  async onModuleInit() {
+    // 1. Quét và dọn dẹp các đơn pending quá hạn (15 phút) ngay khi server khởi động
+    this.cleanupExpiredPayments().catch((err) => {
+      this.logger.error(`[PAYMENT-INIT-CLEANUP] Lỗi: ${err?.message}`);
+    });
+
+    // 2. Chạy định kỳ mỗi 5 phút để dọn dẹp các đơn pending hết hạn
+    setInterval(() => {
+      this.cleanupExpiredPayments().catch((err) => {
+        this.logger.error(`[PAYMENT-CRON-CLEANUP] Lỗi: ${err?.message}`);
+      });
+    }, 5 * 60 * 1000);
   }
 
   // =========================================================================
@@ -130,13 +145,20 @@ export class PaymentsService {
     });
 
     try {
-      // 2. Gọi PayOS tạo Payment Link (VietQR)
+      // 2. Lấy số phút hết hạn từ biến môi trường (mặc định 15 phút nếu chưa cấu hình)
+      const expiryMinutes = Number(
+        this.configService.get<number>('PAYMENT_EXPIRY_MINUTES', 15),
+      );
+      const expiredAt = Math.floor(Date.now() / 1000) + expiryMinutes * 60;
+
+      // Gọi PayOS tạo Payment Link (VietQR) với thời gian hết hạn expiredAt
       const paymentResponse = await this.payOS.paymentRequests.create({
         orderCode,
         amount: finalAmount,
         description,
         cancelUrl,
         returnUrl,
+        expiredAt,
         items: [
           {
             name: `${finalGems} Gems (${packageName})`,
@@ -147,7 +169,7 @@ export class PaymentsService {
       });
 
       this.logger.log(
-        `[PAYMENT-CREATE] ✅ Tạo link thanh toán PayOS thành công! CheckoutUrl: ${paymentResponse.checkoutUrl}`,
+        `[PAYMENT-CREATE] ✅ Tạo link thanh toán PayOS thành công! CheckoutUrl: ${paymentResponse.checkoutUrl} (Hết hạn sau: ${expiryMinutes} phút)`,
       );
 
       return {
@@ -164,6 +186,7 @@ export class PaymentsService {
         accountNumber: paymentResponse.accountNumber,
         bin: paymentResponse.bin,
         status: 'pending',
+        expiredAt,
         returnUrl,
         cancelUrl,
       };
@@ -175,6 +198,84 @@ export class PaymentsService {
         data: { status: 'failed' },
       });
       throw new BadRequestException(`Không thể khởi tạo thanh toán với PayOS: ${error?.message || 'Lỗi không xác định'}`);
+    }
+  }
+
+  // =========================================================================
+  // Helper: Tự động quét và cập nhật các đơn nạp pending quá hạn
+  // =========================================================================
+  async cleanupExpiredPayments(userId?: string) {
+    // Lấy số phút hết hạn cấu hình từ .env (mặc định 15 phút)
+    const expiryMinutes = Number(
+      this.configService.get<number>('PAYMENT_EXPIRY_MINUTES', 15),
+    );
+    const expiredTimeAgo = new Date(Date.now() - expiryMinutes * 60 * 1000);
+
+    const pendingPayments = await this.prisma.payments.findMany({
+      where: {
+        status: 'pending',
+        created_at: {
+          lt: expiredTimeAgo,
+        },
+        ...(userId && { user_id: userId }),
+      },
+      take: 50,
+    });
+
+    if (pendingPayments.length === 0) return;
+
+    this.logger.log(
+      `[PAYMENT-CLEANUP] 🧹 Đang quét ${pendingPayments.length} đơn nạp pending quá hạn (${expiryMinutes} phút)...`,
+    );
+
+    for (const payment of pendingPayments) {
+      if (!payment.gateway_transaction_id) {
+        await this.prisma.payments.update({
+          where: { id: payment.id },
+          data: { status: 'cancelled', updated_at: new Date() },
+        });
+        continue;
+      }
+
+      try {
+        const payosOrder = await this.payOS.paymentRequests.get(
+          Number(payment.gateway_transaction_id),
+        );
+
+        if (payosOrder.status === 'PAID') {
+          this.logger.log(
+            `[PAYMENT-CLEANUP] 🎉 Đơn #${payment.gateway_transaction_id} đã PAID trên PayOS! Cộng bù Gems...`,
+          );
+          await this.addPurchasedGem(payment.gateway_transaction_id);
+        } else if (
+          payosOrder.status === 'CANCELLED' ||
+          payosOrder.status === 'EXPIRED'
+        ) {
+          await this.prisma.payments.update({
+            where: { id: payment.id },
+            data: { status: 'cancelled', updated_at: new Date() },
+          });
+        } else {
+          // Quá 15 phút mà vẫn PENDING thì chủ động hủy trên PayOS và cập nhật DB
+          try {
+            await this.payOS.paymentRequests.cancel(
+              Number(payment.gateway_transaction_id),
+              'Đơn nạp tiền đã hết hạn (15 phút)',
+            );
+          } catch (_) {}
+
+          await this.prisma.payments.update({
+            where: { id: payment.id },
+            data: { status: 'cancelled', updated_at: new Date() },
+          });
+        }
+      } catch (err: any) {
+        // Nếu PayOS báo đơn không tồn tại hoặc lỗi, cập nhật cancelled
+        await this.prisma.payments.update({
+          where: { id: payment.id },
+          data: { status: 'cancelled', updated_at: new Date() },
+        });
+      }
     }
   }
 
@@ -325,7 +426,7 @@ export class PaymentsService {
       throw new NotFoundException('Không tìm thấy giao dịch nạp tiền');
     }
 
-    // Nếu đơn hàng vẫn ở trạng thái pending, chủ động gọi PayOS để đồng bộ nếu người chơi đã trả
+    // Nếu đơn hàng vẫn ở trạng thái pending, chủ động gọi PayOS để đồng bộ
     if (payment.status === 'pending' && payment.gateway_transaction_id) {
       try {
         const payosOrder = await this.payOS.paymentRequests.get(
@@ -335,12 +436,14 @@ export class PaymentsService {
         if (payosOrder.status === 'PAID') {
           this.logger.log(`[PAYMENT-DETAIL] 🔄 Phát hiện đơn #${payment.gateway_transaction_id} đã PAID trên PayOS! Kích hoạt cộng Gems ngay...`);
           await this.addPurchasedGem(payment.gateway_transaction_id);
-          // Cập nhật lại đối tượng trả về
           payment.status = 'completed';
-        } else if (payosOrder.status === 'CANCELLED') {
+        } else if (
+          payosOrder.status === 'CANCELLED' ||
+          payosOrder.status === 'EXPIRED'
+        ) {
           await this.prisma.payments.update({
             where: { id: payment.id },
-            data: { status: 'cancelled' },
+            data: { status: 'cancelled', updated_at: new Date() },
           });
           payment.status = 'cancelled';
         }
@@ -366,6 +469,9 @@ export class PaymentsService {
   // =========================================================================
   async getPaymentHistory(userId: string, page = 1, limit = 20) {
     this.logger.log(`[PAYMENT-HISTORY] 📜 Lấy lịch sử nạp tiền của User ID: ${userId} (Page: ${page})`);
+
+    // Đồng bộ và dọn dẹp các đơn pending quá hạn của user này trước
+    await this.cleanupExpiredPayments(userId).catch(() => {});
 
     const skip = (page - 1) * limit;
 
@@ -394,6 +500,63 @@ export class PaymentsService {
         createdAt: p.created_at,
         updatedAt: p.updated_at,
       })),
+    };
+  }
+
+  // =========================================================================
+  // 8. POST /api/payments/{orderCode}/cancel - Người chơi hoặc Admin hủy đơn nạp
+  // =========================================================================
+  async cancelPayment(userId: string, orderCode: string, isAdmin = false) {
+    this.logger.log(`[PAYMENT-CANCEL] 🚫 Yêu cầu hủy đơn nạp #${orderCode} của User: ${userId}`);
+
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(orderCode);
+
+    const payment = await this.prisma.payments.findFirst({
+      where: isAdmin
+        ? (isUuid ? { OR: [{ id: orderCode }, { gateway_transaction_id: orderCode }] } : { gateway_transaction_id: orderCode })
+        : (isUuid
+            ? { OR: [{ id: orderCode }, { gateway_transaction_id: orderCode }], user_id: userId }
+            : { gateway_transaction_id: orderCode, user_id: userId }),
+    });
+
+    if (!payment) {
+      throw new NotFoundException('Không tìm thấy đơn nạp tiền');
+    }
+
+    if (payment.status === 'completed') {
+      throw new BadRequestException('Đơn nạp đã thanh toán thành công, không thể hủy');
+    }
+
+    if (payment.status === 'cancelled') {
+      return {
+        message: 'Đơn nạp này đã được hủy trước đó',
+        transactionId: payment.id,
+        orderCode: payment.gateway_transaction_id,
+        status: 'cancelled',
+      };
+    }
+
+    if (payment.gateway_transaction_id) {
+      try {
+        await this.payOS.paymentRequests.cancel(
+          Number(payment.gateway_transaction_id),
+          'Người dùng chủ động hủy đơn nạp',
+        );
+      } catch (err: any) {
+        this.logger.warn(`Không thể hủy đơn trên PayOS (có thể đã hết hạn): ${err?.message}`);
+      }
+    }
+
+    const updated = await this.prisma.payments.update({
+      where: { id: payment.id },
+      data: { status: 'cancelled', updated_at: new Date() },
+    });
+
+    return {
+      message: 'Hủy đơn nạp tiền thành công',
+      transactionId: updated.id,
+      orderCode: updated.gateway_transaction_id,
+      status: 'cancelled',
     };
   }
 
