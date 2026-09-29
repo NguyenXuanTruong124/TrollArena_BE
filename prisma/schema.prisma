@@ -177,6 +177,7 @@ model users {
   id                       String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   username                 String           @unique @db.VarChar
   password_hash            String           @db.VarChar
+  email                    String?          @unique @db.VarChar
   display_name             String?          @db.VarChar
   role                     String?          @default("user") @db.VarChar
   status                   String?          @default("active") @db.VarChar

@@ -35,6 +35,7 @@ export class AdminService {
       where.OR = [
         { username: { contains: search, mode: 'insensitive' } },
         { display_name: { contains: search, mode: 'insensitive' } },
+        { email: { contains: search, mode: 'insensitive' } },
       ];
     }
 
@@ -48,6 +49,7 @@ export class AdminService {
         select: {
           id: true,
           username: true,
+          email: true,
           display_name: true,
           role: true,
           status: true,
@@ -102,6 +104,7 @@ export class AdminService {
     return {
       id: user.id,
       username: user.username,
+      email: user.email,
       displayName: user.display_name,
       role: user.role,
       status: user.status,

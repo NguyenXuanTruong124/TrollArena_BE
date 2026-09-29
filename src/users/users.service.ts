@@ -2,6 +2,7 @@ import {
   Injectable,
   NotFoundException,
   ForbiddenException,
+  ConflictException,
   Logger,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
@@ -36,6 +37,7 @@ export class UsersService {
     return {
       id: user.id,
       username: user.username,
+      email: user.email,
       displayName: user.display_name,
       role: user.role,
       status: user.status,
@@ -78,6 +80,7 @@ export class UsersService {
     return {
       id: user.id,
       username: user.username,
+      email: user.email,
       displayName: user.display_name,
       role: user.role,
       status: user.status,
@@ -106,15 +109,36 @@ export class UsersService {
       throw new NotFoundException('Không tìm thấy người dùng');
     }
 
+    // Chuẩn hóa email nếu có cập nhật
+    let normalizedEmail: string | undefined = undefined;
+    if (dto.email !== undefined) {
+      normalizedEmail = dto.email ? dto.email.trim().toLowerCase() : '';
+      if (normalizedEmail) {
+        const existingEmail = await this.prisma.users.findFirst({
+          where: {
+            email: normalizedEmail,
+            NOT: { id: userId },
+          },
+        });
+
+        if (existingEmail) {
+          this.logger.warn(`[USERS-UPDATE-ME] ❌ Email "${normalizedEmail}" đã được sử dụng bởi user khác`);
+          throw new ConflictException('Email này đã được sử dụng bởi tài khoản khác');
+        }
+      }
+    }
+
     const updatedUser = await this.prisma.users.update({
       where: { id: userId },
       data: {
         ...(dto.displayName && { display_name: dto.displayName }),
+        ...(normalizedEmail !== undefined && { email: normalizedEmail || null }),
         updated_at: new Date(),
       },
       select: {
         id: true,
         username: true,
+        email: true,
         display_name: true,
         role: true,
         status: true,
@@ -123,7 +147,7 @@ export class UsersService {
     });
 
     this.logger.log(
-      `[USERS-UPDATE-ME] ✅ Đã đổi tên hiển thị thành: "${updatedUser.display_name}" cho User "${updatedUser.username}"`,
+      `[USERS-UPDATE-ME] ✅ Cập nhật thành công cho User "${updatedUser.username}" | Email: "${updatedUser.email || 'N/A'}"`,
     );
 
     return {
@@ -131,6 +155,7 @@ export class UsersService {
       user: {
         id: updatedUser.id,
         username: updatedUser.username,
+        email: updatedUser.email,
         displayName: updatedUser.display_name,
         role: updatedUser.role,
         status: updatedUser.status,

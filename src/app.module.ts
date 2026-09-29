@@ -14,6 +14,7 @@ import { GameServersModule } from './game-servers/game-servers.module';
 import { AppVersionsModule } from './app-versions/app-versions.module';
 import { CurrencyModule } from './currency/currency.module';
 import { PaymentsModule } from './payments/payments.module';
+import { OtpModule } from './otp/otp.module';
 
 @Module({
   imports: [
@@ -38,6 +39,7 @@ import { PaymentsModule } from './payments/payments.module';
     AppVersionsModule,
     CurrencyModule,
     PaymentsModule,
+    OtpModule,
   ],
   controllers: [AppController],
   providers: [AppService],

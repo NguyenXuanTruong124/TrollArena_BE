@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import {
+  IsEmail,
   IsNotEmpty,
   IsOptional,
   IsString,
@@ -12,7 +13,7 @@ export class RegisterDto {
   @ApiProperty({
     example: 'player.1',
     description:
-      'Tên đăng nhập (tối đa 50 ký tự, không chứa ký tự đặc biệt @#$%^&*!?/\\<>"\'()[]{}=+~`, khoảng trắng hoặc dấu phẩy, được chứa số và dấu chấm)',
+      'Tên đăng nhập (tối đa 50 ký tự, không chứa khoảng trắng hoặc ký tự đặc biệt nguy hiểm)',
   })
   @IsString({ message: 'Username phải là chuỗi ký tự' })
   @IsNotEmpty({ message: 'Username không được để trống' })
@@ -24,7 +25,15 @@ export class RegisterDto {
   })
   username: string;
 
-  @ApiProperty({ example: '123456', description: 'Mật khẩu' })
+  @ApiProperty({
+    example: 'player1@gmail.com',
+    description: 'Địa chỉ Email để nhận mã OTP xác thực tài khoản',
+  })
+  @IsEmail({}, { message: 'Định dạng email không hợp lệ' })
+  @IsNotEmpty({ message: 'Email không được để trống' })
+  email: string;
+
+  @ApiProperty({ example: '123456', description: 'Mật khẩu (ít nhất 6 ký tự)' })
   @IsString()
   @IsNotEmpty({ message: 'Password không được để trống' })
   @MinLength(6, { message: 'Password phải có ít nhất 6 ký tự' })
@@ -32,10 +41,13 @@ export class RegisterDto {
 
   @ApiProperty({
     example: 'Warrior 1',
-    description: 'Tên hiển thị trong game',
+    description: 'Tên hiển thị trong game (tùy chọn)',
     required: false,
   })
   @IsString()
   @IsOptional()
   displayName?: string;
 }
+
+// Alias hỗ trợ chuẩn đặt tên RegisterUserDto
+export { RegisterDto as RegisterUserDto };
