@@ -159,11 +159,44 @@ export class AuthService {
   }
 
   // =========================================================================
-  // 3. Gửi lại mã OTP (Resend OTP khi chưa nhận được)
+  // 3. Gửi lại mã OTP (Resend OTP khi chưa nhận được hoặc OTP đã hết hạn)
   // =========================================================================
   async resendOtp(dto: ResendOtpDto) {
-    this.logger.log(`[AUTH-RESEND-OTP] 🔄 Yêu cầu gửi lại OTP cho email: ${dto.email} (Type: ${dto.type})`);
-    return this.otpService.resendOtp(dto.email, dto.type);
+    const normalizedEmail = dto.email.trim().toLowerCase();
+    this.logger.log(`[AUTH-RESEND-OTP] 🔄 Yêu cầu gửi lại OTP cho email: ${normalizedEmail} (Type: ${dto.type})`);
+
+    if (dto.type === 'register') {
+      // Kiểm tra nếu tài khoản đã tồn tại và kích hoạt trong DB
+      const userInDb = await this.prisma.users.findFirst({
+        where: { email: normalizedEmail },
+      });
+
+      if (userInDb) {
+        throw new BadRequestException('Email này đã được đăng ký và kích hoạt tài khoản thành công. Vui lòng đăng nhập');
+      }
+
+      return this.otpService.resendOtp(normalizedEmail, 'register');
+    } else {
+      // Luồng Quên mật khẩu: Kiểm tra email có trong DB không
+      const user = await this.prisma.users.findFirst({
+        where: { email: normalizedEmail },
+      });
+
+      if (!user) {
+        this.logger.warn(`[AUTH-RESEND-OTP] ❌ Không tìm thấy user với email: ${normalizedEmail}`);
+        throw new NotFoundException('Không tìm thấy tài khoản nào liên kết với địa chỉ email này');
+      }
+
+      if (user.status && user.status.toLowerCase() === 'inactive') {
+        throw new BadRequestException('Tài khoản này đang bị vô hiệu hóa, không thể khôi phục mật khẩu');
+      }
+
+      return this.otpService.resendOtp(
+        normalizedEmail,
+        'reset_password',
+        user.display_name || user.username,
+      );
+    }
   }
 
   // =========================================================================

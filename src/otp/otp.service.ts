@@ -4,6 +4,7 @@ import {
   NotFoundException,
   Logger,
   OnModuleInit,
+  OnModuleDestroy,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as nodemailer from 'nodemailer';
@@ -11,22 +12,84 @@ import * as crypto from 'crypto';
 import { OtpData, PendingUserData } from './otp.types';
 
 @Injectable()
-export class OtpService implements OnModuleInit {
+export class OtpService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger('OtpService');
   private transporter: nodemailer.Transporter | null = null;
+  private cleanupInterval: NodeJS.Timeout | null = null;
 
   // Lưu trữ dữ liệu tạm thời trong RAM (In-Memory)
   private readonly pendingUsers = new Map<string, PendingUserData>();
   private readonly registerOtps = new Map<string, OtpData>();
   private readonly passwordResetOtps = new Map<string, OtpData>();
 
-  // Thời gian sống của OTP: 5 phút (tính bằng milliseconds)
+  // 1. Thời gian sống của mã OTP: 5 phút
   private readonly OTP_TTL_MS = 5 * 60 * 1000;
+
+  // 2. Thời gian sống tối đa của phiên Đăng ký tạm (Pending User): 60 phút (1 tiếng)
+  // Nếu sau 1 tiếng người dùng không kích hoạt tài khoản thì dữ liệu RAM sẽ tự động được giải phóng
+  private readonly PENDING_USER_TTL_MS = 60 * 60 * 1000;
+
+  // 3. Chu kỳ tự động quét rác RAM (Garbage Collection): 10 phút / lần
+  private readonly CLEANUP_INTERVAL_MS = 10 * 60 * 1000;
 
   constructor(private readonly configService: ConfigService) {}
 
   async onModuleInit() {
     await this.initTransporter();
+    this.startAutoCleanup();
+  }
+
+  onModuleDestroy() {
+    if (this.cleanupInterval) {
+      clearInterval(this.cleanupInterval);
+      this.cleanupInterval = null;
+    }
+  }
+
+  // =========================================================================
+  // Cơ chế Tự động Dọn dẹp RAM (Auto-Cleanup RAM periodically)
+  // =========================================================================
+  private startAutoCleanup() {
+    this.cleanupInterval = setInterval(() => {
+      this.cleanupExpiredMemory();
+    }, this.CLEANUP_INTERVAL_MS);
+  }
+
+  private cleanupExpiredMemory() {
+    const now = Date.now();
+    let cleanedPending = 0;
+    let cleanedOtps = 0;
+
+    // 1. Dọn dẹp pendingUsers quá 1 tiếng không xác thực
+    for (const [email, user] of this.pendingUsers.entries()) {
+      if (now - new Date(user.createdAt).getTime() > this.PENDING_USER_TTL_MS) {
+        this.pendingUsers.delete(email);
+        this.registerOtps.delete(email);
+        cleanedPending++;
+      }
+    }
+
+    // 2. Dọn dẹp registerOtps rác đã quá hạn 15 phút
+    for (const [email, otpData] of this.registerOtps.entries()) {
+      if (now - new Date(otpData.expiresAt).getTime() > 15 * 60 * 1000) {
+        this.registerOtps.delete(email);
+        cleanedOtps++;
+      }
+    }
+
+    // 3. Dọn dẹp passwordResetOtps rác đã quá hạn 15 phút
+    for (const [email, otpData] of this.passwordResetOtps.entries()) {
+      if (now - new Date(otpData.expiresAt).getTime() > 15 * 60 * 1000) {
+        this.passwordResetOtps.delete(email);
+        cleanedOtps++;
+      }
+    }
+
+    if (cleanedPending > 0 || cleanedOtps > 0) {
+      this.logger.log(
+        `[OTP-CLEANUP] 🧹 Tự động giải phóng RAM: Đã xóa ${cleanedPending} yêu cầu đăng ký bỏ dở (> 1 tiếng) & ${cleanedOtps} OTP rác quá hạn`,
+      );
+    }
   }
 
   private async initTransporter() {
@@ -106,27 +169,30 @@ export class OtpService implements OnModuleInit {
     const otpData = this.registerOtps.get(normalizedEmail);
     const pendingUser = this.pendingUsers.get(normalizedEmail);
 
-    if (!otpData || !pendingUser) {
-      throw new BadRequestException('Không tìm thấy yêu cầu đăng ký cho email này hoặc OTP đã hết hạn');
+    if (!pendingUser) {
+      throw new BadRequestException('Không tìm thấy thông tin đăng ký cho email này hoặc phiên đăng ký đã hết hạn (> 1 tiếng). Vui lòng đăng ký lại');
+    }
+
+    if (!otpData) {
+      throw new BadRequestException('Mã OTP đã hết hạn. Vui lòng nhấn "Gửi lại OTP" để nhận mã mới');
     }
 
     if (new Date() > otpData.expiresAt) {
       this.registerOtps.delete(normalizedEmail);
-      this.pendingUsers.delete(normalizedEmail);
-      throw new BadRequestException('Mã OTP đã hết hạn (chỉ có hiệu lực trong 5 phút). Vui lòng yêu cầu gửi lại OTP');
+      // VẪN GIỮ LẠI pendingUsers trong vòng 1 tiếng để người dùng có thể bấm Resend OTP nhận mã mới
+      throw new BadRequestException('Mã OTP đã hết hạn (chỉ có hiệu lực trong 5 phút). Vui lòng nhấn "Gửi lại OTP"');
     }
 
     if (otpData.otp !== inputOtp.trim()) {
       otpData.attempts += 1;
       if (otpData.attempts >= 5) {
         this.registerOtps.delete(normalizedEmail);
-        this.pendingUsers.delete(normalizedEmail);
-        throw new BadRequestException('Bạn đã nhập sai OTP quá 5 lần. Vui lòng đăng ký lại');
+        throw new BadRequestException('Bạn đã nhập sai OTP quá 5 lần. Vui lòng nhấn "Gửi lại OTP" để nhận mã mới');
       }
       throw new BadRequestException(`Mã OTP không chính xác. Bạn còn ${5 - otpData.attempts} lần thử`);
     }
 
-    // Xóa khỏi bộ nhớ tạm sau khi xác thực thành công
+    // XÓA NGAY LẬP TỨC KHỎI RAM SAU KHI XÁC THỰC THÀNH CÔNG
     this.registerOtps.delete(normalizedEmail);
     this.pendingUsers.delete(normalizedEmail);
 
@@ -156,19 +222,19 @@ export class OtpService implements OnModuleInit {
     const otpData = this.passwordResetOtps.get(normalizedEmail);
 
     if (!otpData) {
-      throw new BadRequestException('Không tìm thấy yêu cầu khôi phục mật khẩu hoặc OTP đã hết hạn');
+      throw new BadRequestException('Mã OTP đã hết hạn hoặc chưa được tạo. Vui lòng nhấn "Gửi lại OTP"');
     }
 
     if (new Date() > otpData.expiresAt) {
       this.passwordResetOtps.delete(normalizedEmail);
-      throw new BadRequestException('Mã OTP đã hết hạn (chỉ có hiệu lực trong 5 phút). Vui lòng yêu cầu gửi lại mã');
+      throw new BadRequestException('Mã OTP đã hết hạn (chỉ có hiệu lực trong 5 phút). Vui lòng nhấn "Gửi lại OTP"');
     }
 
     if (otpData.otp !== inputOtp.trim()) {
       otpData.attempts += 1;
       if (otpData.attempts >= 5) {
         this.passwordResetOtps.delete(normalizedEmail);
-        throw new BadRequestException('Bạn đã nhập sai OTP quá 5 lần. Vui lòng gửi lại yêu cầu mới');
+        throw new BadRequestException('Bạn đã nhập sai OTP quá 5 lần. Vui lòng nhấn "Gửi lại OTP" để nhận mã mới');
       }
       throw new BadRequestException(`Mã OTP không chính xác. Bạn còn ${5 - otpData.attempts} lần thử`);
     }
@@ -177,19 +243,24 @@ export class OtpService implements OnModuleInit {
   }
 
   clearPasswordResetOtp(email: string): void {
+    // XÓA NGAY LẬP TỨC KHỎI RAM SAU KHI ĐẶT LẠI MẬT KHẨU THÀNH CÔNG
     this.passwordResetOtps.delete(email.trim().toLowerCase());
   }
 
   // =========================================================================
   // 3. Gửi lại mã OTP (Resend OTP)
   // =========================================================================
-  async resendOtp(email: string, type: 'register' | 'reset_password'): Promise<{ message: string; expiresAt: Date }> {
+  async resendOtp(
+    email: string,
+    type: 'register' | 'reset_password',
+    recipientName?: string,
+  ): Promise<{ message: string; expiresAt: Date }> {
     const normalizedEmail = email.trim().toLowerCase();
 
     if (type === 'register') {
       const pendingUser = this.pendingUsers.get(normalizedEmail);
       if (!pendingUser) {
-        throw new NotFoundException('Không tìm thấy thông tin đăng ký đang chờ xác thực cho email này');
+        throw new NotFoundException('Không tìm thấy thông tin đăng ký đang chờ xác thực cho email này hoặc phiên đăng ký đã hết hạn (> 1 tiếng). Vui lòng thực hiện đăng ký tài khoản');
       }
 
       const otp = this.generateOtp();
@@ -204,17 +275,13 @@ export class OtpService implements OnModuleInit {
         expiresAt,
       };
     } else {
-      const otpData = this.passwordResetOtps.get(normalizedEmail);
-      if (!otpData) {
-        throw new NotFoundException('Không tìm thấy yêu cầu khôi phục mật khẩu trước đó. Vui lòng gửi yêu cầu mới');
-      }
-
+      // type === 'reset_password'
       const otp = this.generateOtp();
       const expiresAt = new Date(Date.now() + this.OTP_TTL_MS);
       this.passwordResetOtps.set(normalizedEmail, { otp, expiresAt, attempts: 0 });
 
       this.logger.log(`[OTP-RESEND] 🔄 Gửi lại OTP [${otp}] khôi phục mật khẩu cho: ${normalizedEmail}`);
-      await this.sendOtpEmail(normalizedEmail, otp, 'reset_password');
+      await this.sendOtpEmail(normalizedEmail, otp, 'reset_password', recipientName);
 
       return {
         message: 'Mã OTP khôi phục mật khẩu mới đã được gửi tới email của bạn',
