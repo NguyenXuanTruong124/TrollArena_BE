@@ -39,6 +39,7 @@ export class UsersService {
       username: user.username,
       email: user.email,
       displayName: user.display_name,
+      avatar: (user as any).avatar || 'avatar_01',
       role: user.role,
       status: user.status,
       createdAt: user.created_at,
@@ -82,6 +83,7 @@ export class UsersService {
       username: user.username,
       email: user.email,
       displayName: user.display_name,
+      avatar: (user as any).avatar || 'avatar_01',
       role: user.role,
       status: user.status,
       createdAt: user.created_at,
@@ -132,6 +134,7 @@ export class UsersService {
       where: { id: userId },
       data: {
         ...(dto.displayName && { display_name: dto.displayName }),
+        ...(dto.avatar && { avatar: dto.avatar }),
         ...(normalizedEmail !== undefined && { email: normalizedEmail || null }),
         updated_at: new Date(),
       },
@@ -140,6 +143,7 @@ export class UsersService {
         username: true,
         email: true,
         display_name: true,
+        avatar: true,
         role: true,
         status: true,
         updated_at: true,
@@ -147,7 +151,7 @@ export class UsersService {
     });
 
     this.logger.log(
-      `[USERS-UPDATE-ME] ✅ Cập nhật thành công cho User "${updatedUser.username}" | Email: "${updatedUser.email || 'N/A'}"`,
+      `[USERS-UPDATE-ME] ✅ Cập nhật thành công cho User "${updatedUser.username}" | Avatar: "${(updatedUser as any).avatar}" | Email: "${updatedUser.email || 'N/A'}"`,
     );
 
     return {
@@ -157,6 +161,7 @@ export class UsersService {
         username: updatedUser.username,
         email: updatedUser.email,
         displayName: updatedUser.display_name,
+        avatar: (updatedUser as any).avatar || 'avatar_01',
         role: updatedUser.role,
         status: updatedUser.status,
         updatedAt: updatedUser.updated_at,

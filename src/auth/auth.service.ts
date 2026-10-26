@@ -152,6 +152,7 @@ export class AuthService {
         username: newUser.username,
         email: newUser.email,
         displayName: newUser.display_name,
+        avatar: (newUser as any).avatar || 'avatar_01',
         role: newUser.role,
       },
       ...tokens,
@@ -314,6 +315,7 @@ export class AuthService {
         username: user.username,
         email: user.email,
         displayName: user.display_name,
+        avatar: (user as any).avatar || 'avatar_01',
         role: user.role,
         wallets: user.wallets
           ? {

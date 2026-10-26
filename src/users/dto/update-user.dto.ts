@@ -19,4 +19,12 @@ export class UpdateUserDto {
   @IsEmail({}, { message: 'Định dạng email không hợp lệ' })
   @IsOptional()
   email?: string;
+
+  @ApiPropertyOptional({
+    example: 'avatar_01',
+    description: 'Mã định danh avatar của người chơi',
+  })
+  @IsString()
+  @IsOptional()
+  avatar?: string;
 }
