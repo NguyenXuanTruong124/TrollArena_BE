@@ -22,6 +22,7 @@ import { VerifyOtpDto } from './dto/verify-otp.dto';
 import { RequestPasswordResetDto } from './dto/request-password-reset.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { ResendOtpDto } from './dto/resend-otp.dto';
+import { SsoLoginDto } from './dto/sso-login.dto';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { RolesGuard } from './guards/roles.guard';
 import { Roles } from './decorators/roles.decorator';
@@ -204,4 +205,36 @@ export class AuthController {
   ) {
     return this.authService.changePassword(user.userId, changePasswordDto);
   }
+
+  // =========================================================================
+  // 4. Luồng Single Sign-On (SSO) từ Game sang Web
+  // =========================================================================
+
+  // 4.1 POST /api/auth/sso-ticket (Game gọi để xin vé 60s chuyển sang Web)
+  @Post('sso-ticket')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('user', 'admin')
+  @ApiBearerAuth('jwt')
+  @ApiOperation({
+    summary: 'Tạo mã vé SSO đăng nhập nhanh từ Game sang Web (Hạn 60s, dùng 1 lần)',
+  })
+  @ApiResponse({ status: 200, description: 'Tạo mã vé SSO thành công' })
+  @ApiResponse({ status: 401, description: 'Chưa xác thực hoặc token hết hạn' })
+  createSsoTicket(@CurrentUser() user: any) {
+    return this.authService.createSsoTicket(user.userId);
+  }
+
+  // 4.2 POST /api/auth/sso-login (Web gọi để đổi vé lấy token và đăng nhập tự động)
+  @Post('sso-login')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Đăng nhập Web tự động bằng mã vé SSO được cấp từ Game',
+  })
+  @ApiResponse({ status: 200, description: 'Đăng nhập SSO thành công' })
+  @ApiResponse({ status: 401, description: 'Mã vé SSO không hợp lệ hoặc đã hết hạn' })
+  ssoLogin(@Body() ssoLoginDto: SsoLoginDto) {
+    return this.authService.loginWithSsoTicket(ssoLoginDto.ticket);
+  }
+
 }

@@ -9,6 +9,7 @@ import {
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import * as bcrypt from 'bcryptjs';
+import * as crypto from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { OtpService } from '../otp/otp.service';
 import { RegisterDto } from './dto/register.dto';
@@ -23,6 +24,18 @@ import { ResendOtpDto } from './dto/resend-otp.dto';
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger('AuthService');
+
+  // In-memory cache lưu SSO tickets: ticket -> { userId, expiresAt }
+  private readonly ssoTickets = new Map<string, { userId: string; expiresAt: number }>();
+
+  private cleanExpiredSsoTickets() {
+    const now = Date.now();
+    for (const [ticket, data] of this.ssoTickets.entries()) {
+      if (now > data.expiresAt) {
+        this.ssoTickets.delete(ticket);
+      }
+    }
+  }
 
   constructor(
     private readonly prisma: PrismaService,
@@ -456,6 +469,113 @@ export class AuthService {
     };
   }
 
+  
+  // =========================================================================
+  // 9. Tạo mã vé SSO đăng nhập nhanh từ Game (Hạn 60s, dùng 1 lần)
+  // =========================================================================
+  async createSsoTicket(userId: string) {
+    this.cleanExpiredSsoTickets();
+
+    const user = await this.prisma.users.findUnique({
+      where: { id: userId },
+      select: { id: true, username: true, status: true },
+    });
+
+    if (!user) {
+      throw new NotFoundException('Không tìm thấy tài khoản người dùng');
+    }
+
+    if (user.status && user.status.toLowerCase() === 'inactive') {
+      throw new UnauthorizedException('Tài khoản đã bị vô hiệu hóa');
+    }
+
+    const ticket = crypto.randomUUID();
+    const expiresInSeconds = 60; // 60 giây
+    const expiresAt = Date.now() + expiresInSeconds * 1000;
+
+    this.ssoTickets.set(ticket, {
+      userId: user.id,
+      expiresAt,
+    });
+
+    this.logger.log(
+      `[AUTH-SSO] 🎫 Đã tạo SSO ticket cho User "${user.username}" (Hạn 60s)`,
+    );
+
+    return {
+      ticket,
+      expiresIn: expiresInSeconds,
+    };
+  }
+
+  // =========================================================================
+  // 10. Đăng nhập bằng mã vé SSO (Dành cho Web Frontend)
+  // =========================================================================
+  async loginWithSsoTicket(ticket: string) {
+    this.cleanExpiredSsoTickets();
+
+    const ticketData = this.ssoTickets.get(ticket);
+    if (!ticketData) {
+      this.logger.warn(`[AUTH-SSO] ❌ Ticket không hợp lệ hoặc không tồn tại`);
+      throw new UnauthorizedException('Mã vé SSO không hợp lệ hoặc đã được sử dụng');
+    }
+
+    if (Date.now() > ticketData.expiresAt) {
+      this.ssoTickets.delete(ticket);
+      this.logger.warn(`[AUTH-SSO] ❌ Ticket đã hết hạn`);
+      throw new UnauthorizedException('Mã vé SSO đã hết hạn (chỉ có hiệu lực trong 60 giây)');
+    }
+
+    // Xóa ticket ngay lập tức (Single Use)
+    this.ssoTickets.delete(ticket);
+
+    const user = await this.prisma.users.findUnique({
+      where: { id: ticketData.userId },
+      include: { wallets: true },
+    });
+
+    if (!user) {
+      throw new NotFoundException('Không tìm thấy tài khoản người dùng');
+    }
+
+    if (user.status && user.status.toLowerCase() === 'inactive') {
+      throw new UnauthorizedException('Tài khoản đã bị vô hiệu hóa');
+    }
+
+    // Sinh token mới (hạn 30 phút theo yêu cầu)
+    const tokens = await this.generateTokens(user.id, user.username, user.role || 'user');
+    await this.updateRefreshToken(user.id, tokens.refreshToken);
+
+    this.logger.log(
+      `[AUTH-SSO] ✅ Đăng nhập SSO thành công qua Web cho User "${user.username}"`,
+    );
+
+    return {
+      message: 'Đăng nhập SSO thành công',
+      user: {
+        id: user.id,
+        username: user.username,
+        email: user.email,
+        displayName: user.display_name,
+        avatar: (user as any).avatar || 'avatar_01',
+        role: user.role,
+        wallets: user.wallets
+          ? {
+              coins: user.wallets.coins ?? 0,
+              gems: user.wallets.gems ?? 0,
+            }
+          : { coins: 0, gems: 0 },
+        wallet: user.wallets
+          ? {
+              coins: user.wallets.coins ?? 0,
+              gems: user.wallets.gems ?? 0,
+            }
+          : { coins: 0, gems: 0 },
+      },
+      ...tokens,
+    };
+  }
+
   // =========================================================================
   // Helper: Sinh accessToken và refreshToken
   // =========================================================================
@@ -464,8 +584,8 @@ export class AuthService {
 
     const accessExpiryMinutes =
       this.configService.get<number>('JWT_ACCESS_EXPIRY_MINUTES', 60);
-    const refreshExpiryDays =
-      this.configService.get<number>('JWT_REFRESH_EXPIRY_DAYS', 30);
+    const refreshExpiryMinutes =
+      this.configService.get<number>('JWT_REFRESH_EXPIRY_MINUTES', 30);
 
     const accessSecret = this.configService.get<string>(
       'JWT_SECRET',
@@ -483,7 +603,7 @@ export class AuthService {
       }),
       this.jwtService.signAsync(payload, {
         secret: refreshSecret,
-        expiresIn: `${refreshExpiryDays}d` as any,
+        expiresIn: `${refreshExpiryMinutes}m` as any,
       }),
     ]);
 
@@ -498,11 +618,10 @@ export class AuthService {
   // Helper: Lưu refresh token vào database
   // =========================================================================
   private async updateRefreshToken(userId: string, refreshToken: string) {
-    const refreshExpiryDays = Number(
-      this.configService.get<number>('JWT_REFRESH_EXPIRY_DAYS', 30),
+    const refreshExpiryMinutes = Number(
+      this.configService.get<number>('JWT_REFRESH_EXPIRY_MINUTES', 30),
     );
-    const expiresAt = new Date();
-    expiresAt.setDate(expiresAt.getDate() + refreshExpiryDays);
+    const expiresAt = new Date(Date.now() + refreshExpiryMinutes * 60 * 1000);
 
     await this.prisma.users.update({
       where: { id: userId },

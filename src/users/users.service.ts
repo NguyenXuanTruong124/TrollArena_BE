@@ -46,8 +46,15 @@ export class UsersService {
       updatedAt: user.updated_at,
       wallet: user.wallets
         ? {
-            coins: user.wallets.coins,
-            gems: user.wallets.gems,
+            coins: user.wallets.coins ?? 0,
+            gems: user.wallets.gems ?? 0,
+            updatedAt: user.wallets.updated_at,
+          }
+        : { coins: 0, gems: 0, updatedAt: null },
+      wallets: user.wallets
+        ? {
+            coins: user.wallets.coins ?? 0,
+            gems: user.wallets.gems ?? 0,
             updatedAt: user.wallets.updated_at,
           }
         : { coins: 0, gems: 0, updatedAt: null },
