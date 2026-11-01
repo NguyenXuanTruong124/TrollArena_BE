@@ -15,6 +15,7 @@ import { AppVersionsModule } from './app-versions/app-versions.module';
 import { CurrencyModule } from './currency/currency.module';
 import { PaymentsModule } from './payments/payments.module';
 import { OtpModule } from './otp/otp.module';
+import { ServerManagerModule } from './server-manager/server-manager.module';
 
 @Module({
   imports: [
@@ -40,6 +41,7 @@ import { OtpModule } from './otp/otp.module';
     CurrencyModule,
     PaymentsModule,
     OtpModule,
+    ServerManagerModule,
   ],
   controllers: [AppController],
   providers: [AppService],
