@@ -96,9 +96,13 @@ export class ShopService {
   async purchaseItem(userId: string, dto: PurchaseItemDto) {
     this.logger.log(`[SHOP-PURCHASE] 💳 User ${userId} yêu cầu mua vật phẩm: ${dto.itemId}`);
 
-    // Kiểm tra vật phẩm có tồn tại và đang bán không
+    // Kiểm tra vật phẩm có tồn tại và đang bán không (hỗ trợ cả UUID hoặc tên vật phẩm như reiny_santa)
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(dto.itemId);
     const item = await this.prisma.items.findFirst({
-      where: { id: dto.itemId, is_active: true },
+      where: {
+        ...(isUuid ? { id: dto.itemId } : { name: dto.itemId }),
+        is_active: true,
+      },
     });
 
     if (!item) {
@@ -111,7 +115,7 @@ export class ShopService {
       where: {
         user_id_item_id: {
           user_id: userId,
-          item_id: dto.itemId,
+          item_id: item.id,
         },
       },
     });

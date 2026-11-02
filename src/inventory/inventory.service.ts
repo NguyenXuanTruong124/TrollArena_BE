@@ -117,11 +117,14 @@ export class InventoryService {
   async equipItem(userId: string, itemId: string) {
     this.logger.log(`[INVENTORY-EQUIP] ⚔️ User ${userId} muốn trang bị vật phẩm: ${itemId}`);
 
-    // Kiểm tra vật phẩm có trong kho đồ không (hỗ trợ cả item_id và user_inventory.id)
+    // Kiểm tra vật phẩm có trong kho đồ không (hỗ trợ cả item_id, user_inventory.id và name)
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(itemId);
     const inventoryItem = await this.prisma.user_inventory.findFirst({
       where: {
         user_id: userId,
-        OR: [{ item_id: itemId }, { id: itemId }],
+        ...(isUuid
+          ? { OR: [{ item_id: itemId }, { id: itemId }] }
+          : { items: { name: itemId } }),
       },
       include: {
         items: true,
@@ -177,6 +180,15 @@ export class InventoryService {
           items: true,
         },
       });
+
+      // 3. Nếu là skin, cập nhật luôn avatar đại diện của user
+      const finalItemType = itemType || equipped.items?.item_type;
+      if (finalItemType === 'skin' && equipped.items?.name) {
+        await tx.users.update({
+          where: { id: userId },
+          data: { avatar: equipped.items.name },
+        });
+      }
 
       return equipped;
     });
