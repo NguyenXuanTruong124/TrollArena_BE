@@ -18,17 +18,33 @@ import {
 import { MatchesService } from './matches.service';
 import { CreateMatchDto } from './dto/create-match.dto';
 import { SubmitMatchResultDto } from './dto/submit-match-result.dto';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { RecordCompletedMatchDto } from './dto/record-completed-match.dto';
+import { ServerOrJwtAuthGuard } from '../auth/guards/server-or-jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 
 @ApiTags('Match')
 @Controller('matches')
-@UseGuards(JwtAuthGuard, RolesGuard)
+@UseGuards(ServerOrJwtAuthGuard, RolesGuard)
 @ApiBearerAuth('jwt')
 export class MatchesController {
   constructor(private readonly matchesService: MatchesService) {}
+
+  // =========================================================================
+  // Ghi nhận toàn bộ kết quả trận đấu khi kết thúc (Game Server hoặc Client)
+  // =========================================================================
+  @Post('record')
+  @Roles('game_server', 'admin', 'user')
+  @ApiOperation({
+    summary: 'Ghi nhận toàn bộ kết quả trận đấu khi kết thúc (Record Match Result)',
+    description: 'Dành cho Game Server hoặc Client lưu trận đấu kèm rank, điểm số và tự động cộng coin thưởng',
+  })
+  @ApiResponse({ status: 201, description: 'Lưu trận đấu thành công' })
+  @ApiResponse({ status: 400, description: 'Dữ liệu không hợp lệ' })
+  recordCompletedMatch(@Body() dto: RecordCompletedMatchDto) {
+    return this.matchesService.recordCompletedMatch(dto);
+  }
 
   // =========================================================================
   // 1. POST /api/matches - Tạo trận đấu mới (Game Server)

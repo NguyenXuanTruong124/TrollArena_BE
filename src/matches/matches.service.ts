@@ -7,6 +7,7 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateMatchDto } from './dto/create-match.dto';
 import { SubmitMatchResultDto, PlayerResultDto } from './dto/submit-match-result.dto';
+import { RecordCompletedMatchDto } from './dto/record-completed-match.dto';
 
 @Injectable()
 export class MatchesService {
@@ -237,6 +238,141 @@ export class MatchesService {
     }
 
     return reward;
+  }
+
+  // =========================================================================
+  // Ghi nhận toàn bộ trận đấu khi kết thúc (Record Completed Match)
+  // =========================================================================
+  async recordCompletedMatch(dto: RecordCompletedMatchDto) {
+    this.logger.log(
+      `[MATCH-RECORD] 📝 Ghi nhận kết quả trận đấu hoàn chỉnh (Mode: ${dto.gameMode || 'FFA'}, Room: ${dto.roomId || 'N/A'}, Players: ${dto.playerResults?.length || 0})`,
+    );
+
+    if (!dto.playerResults || dto.playerResults.length === 0) {
+      throw new BadRequestException('Trận đấu phải có ít nhất 1 người chơi');
+    }
+
+    // 1. Phân giải người chơi sang User thật trong Database
+    const resolvedPlayers: Array<{
+      resolvedUserId: string;
+      originalId: string;
+      score: number;
+      rank: number;
+      team: string;
+      rewardCoins: number;
+    }> = [];
+
+    for (const p of dto.playerResults) {
+      let user: any = null;
+      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(p.userId);
+
+      if (isUuid) {
+        user = await this.prisma.users.findUnique({ where: { id: p.userId } });
+      }
+
+      if (!user && p.userId) {
+        user = await this.prisma.users.findFirst({
+          where: {
+            OR: [
+              { username: p.userId },
+              { display_name: p.userId },
+            ],
+          },
+        });
+      }
+
+      if (user) {
+        // Tính coin thưởng theo rank: Hạng 1 = 100, Hạng 2 = 50, Hạng 3 = 30, Hạng 4+ = 10
+        let rewardCoins = 10;
+        if (p.rank === 1) rewardCoins = 100;
+        else if (p.rank === 2) rewardCoins = 50;
+        else if (p.rank === 3) rewardCoins = 30;
+
+        resolvedPlayers.push({
+          resolvedUserId: user.id,
+          originalId: p.userId,
+          score: p.score ?? 0,
+          rank: p.rank ?? 1,
+          team: p.team || 'none',
+          rewardCoins,
+        });
+      }
+    }
+
+    if (resolvedPlayers.length === 0) {
+      this.logger.warn(
+        `[MATCH-RECORD] ⚠️ Không tìm thấy người chơi hợp lệ nào trong DB từ danh sách: ${JSON.stringify(dto.playerResults)}`,
+      );
+      throw new BadRequestException('Không tìm thấy người chơi hợp lệ nào trong hệ thống');
+    }
+
+    // 2. Chống lưu trùng lặp (Deduplication) nếu cùng phòng vừa lưu trong 15 giây qua
+    if (dto.roomId) {
+      const recentMatch = await this.prisma.matches.findFirst({
+        where: {
+          game_mode: dto.gameMode || 'FFA',
+          status: 'completed',
+          end_time: {
+            gte: new Date(Date.now() - 15000),
+          },
+          match_players: {
+            some: {
+              user_id: resolvedPlayers[0].resolvedUserId,
+            },
+          },
+        },
+      });
+
+      if (recentMatch) {
+        this.logger.log(
+          `[MATCH-RECORD] ⚡ Trận đấu cho Room [${dto.roomId}] vừa được ghi nhận trước đó (Match ID: ${recentMatch.id}). Bỏ qua trùng lặp.`,
+        );
+        return this.getMatchDetail(recentMatch.id);
+      }
+    }
+
+    // 3. Tạo trận đấu và lưu kết quả trong Transaction
+    const match = await this.prisma.$transaction(async (tx) => {
+      const newMatch = await tx.matches.create({
+        data: {
+          server_id: dto.serverId,
+          map_id: dto.mapId,
+          game_mode: dto.gameMode || 'FFA',
+          status: 'completed',
+          start_time: dto.startTime ? new Date(dto.startTime) : new Date(Date.now() - 300000),
+          end_time: dto.endTime ? new Date(dto.endTime) : new Date(),
+        },
+      });
+
+      for (const p of resolvedPlayers) {
+        await tx.match_players.create({
+          data: {
+            match_id: newMatch.id,
+            user_id: p.resolvedUserId,
+            team: p.team,
+            score: p.score,
+            rank: p.rank,
+            reward_coins: p.rewardCoins,
+          },
+        });
+
+        // Tự động cộng coin vào ví người chơi
+        await tx.wallets.upsert({
+          where: { user_id: p.resolvedUserId },
+          update: { coins: { increment: p.rewardCoins } },
+          create: {
+            user_id: p.resolvedUserId,
+            coins: p.rewardCoins,
+            gems: 0,
+          },
+        });
+      }
+
+      return newMatch;
+    });
+
+    this.logger.log(`[MATCH-RECORD] ✅ Đã lưu trận đấu thành công với ID: ${match.id}`);
+    return this.getMatchDetail(match.id);
   }
 
   // =========================================================================
