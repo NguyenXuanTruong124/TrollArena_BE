@@ -28,7 +28,12 @@ export class RecordPlayerResultDto {
 }
 
 export class RecordCompletedMatchDto {
-  @ApiPropertyOptional({ description: 'Mã phòng (Room ID) phục vụ chống trùng lặp' })
+  @ApiPropertyOptional({ description: 'Mã định danh duy nhất của lượt trận (Match Session ID) chống trùng lặp tuyệt đối', example: 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11' })
+  @IsOptional()
+  @IsString()
+  sessionId?: string;
+
+  @ApiPropertyOptional({ description: 'Mã phòng (Room ID)' })
   @IsOptional()
   @IsString()
   roomId?: string;
@@ -55,6 +60,11 @@ export class RecordCompletedMatchDto {
   @ApiPropertyOptional({ description: 'Thời gian kết thúc trận đấu' })
   @IsOptional()
   endTime?: Date;
+
+  @ApiPropertyOptional({ description: 'Thời lượng trận đấu tính bằng giây' })
+  @IsOptional()
+  @IsInt()
+  durationSeconds?: number;
 
   @ApiProperty({
     description: 'Danh sách kết quả người chơi trong trận',
