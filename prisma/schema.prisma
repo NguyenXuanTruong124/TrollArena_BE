@@ -109,6 +109,7 @@ model match_players {
 /// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
 model matches {
   id            String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  session_id    String?         @unique @db.VarChar
   server_id     String?         @db.Uuid
   map_id        Int?
   game_mode     String?         @db.VarChar
