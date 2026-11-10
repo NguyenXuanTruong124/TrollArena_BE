@@ -448,4 +448,203 @@ export class AdminService {
       data: matches,
     };
   }
+
+  // 11. GET /api/admin/analytics/overview - Thống kê tổng quan Doanh thu & Người dùng đăng nhập
+  async getAnalyticsOverview() {
+    this.logger.log(`[ADMIN-ANALYTICS] 📊 Đang tổng hợp dữ liệu thống kê doanh thu và người dùng (Ngày / Tháng / Năm)...`);
+
+    const now = new Date();
+    const currentYear = now.getFullYear();
+
+    // Mốc 00:00:00 hôm nay
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+
+    // Mốc 00:00:00 ngày đầu tháng này
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
+
+    // Mốc 00:00:00 ngày đầu tháng trước
+    const startOfLastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1, 0, 0, 0, 0);
+    const endOfLastMonth = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59, 999);
+
+    // Mốc đầu năm nay
+    const startOfYear = new Date(currentYear, 0, 1, 0, 0, 0, 0);
+
+    // 1. DOANH THU (Từ bảng payments với status = 'completed')
+    const allCompletedPayments = await this.prisma.payments.findMany({
+      where: { status: 'completed' },
+      select: { amount: true, created_at: true },
+      orderBy: { created_at: 'asc' },
+    });
+
+    const todayPayments = allCompletedPayments.filter(
+      p => p.created_at && p.created_at >= startOfToday,
+    );
+    const monthPayments = allCompletedPayments.filter(
+      p => p.created_at && p.created_at >= startOfMonth,
+    );
+    const lastMonthPayments = allCompletedPayments.filter(
+      p => p.created_at && p.created_at >= startOfLastMonth && p.created_at <= endOfLastMonth,
+    );
+
+    const todayRevenue = todayPayments.reduce((sum, p) => sum + Number(p.amount), 0);
+    const monthRevenue = monthPayments.reduce((sum, p) => sum + Number(p.amount), 0);
+    const lastMonthRevenue = lastMonthPayments.reduce((sum, p) => sum + Number(p.amount), 0);
+    const totalRevenue = allCompletedPayments.reduce((sum, p) => sum + Number(p.amount), 0);
+    const totalTransactions = allCompletedPayments.length;
+
+    // Tỉ lệ tăng trưởng so với tháng trước (%)
+    const growthPercent = lastMonthRevenue > 0
+      ? Number((((monthRevenue - lastMonthRevenue) / lastMonthRevenue) * 100).toFixed(1))
+      : (monthRevenue > 0 ? 100 : 0);
+
+    // 2. NGƯỜI DÙNG & ĐĂNG NHẬP
+    const [allLogs, totalUsers, newUsersToday, newUsersThisMonth] = await Promise.all([
+      this.prisma.audit_logs.findMany({
+        where: { action: 'USER_LOGIN' },
+        select: { actor_id: true, created_at: true },
+        orderBy: { created_at: 'asc' },
+      }),
+      this.prisma.users.count(),
+      this.prisma.users.count({
+        where: { created_at: { gte: startOfToday } },
+      }),
+      this.prisma.users.count({
+        where: { created_at: { gte: startOfMonth } },
+      }),
+    ]);
+
+    const todayLogs = allLogs.filter(l => l.created_at && l.created_at >= startOfToday);
+    const monthLogs = allLogs.filter(l => l.created_at && l.created_at >= startOfMonth);
+
+    const todayActiveUsers = new Set(todayLogs.map(l => l.actor_id).filter(Boolean)).size;
+    const monthActiveUsers = new Set(monthLogs.map(l => l.actor_id).filter(Boolean)).size;
+
+    // 3. THỐNG KÊ THEO NGÀY (14 ngày gần nhất)
+    const dailyStats: any[] = [];
+    const dayNames = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+
+    for (let i = 13; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+      const dayStart = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, 0);
+      const dayEnd = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59, 999);
+
+      const dRevenue = allCompletedPayments
+        .filter(p => p.created_at && p.created_at >= dayStart && p.created_at <= dayEnd)
+        .reduce((sum, p) => sum + Number(p.amount), 0);
+
+      const dLogins = new Set(
+        allLogs
+          .filter(l => l.created_at && l.created_at >= dayStart && l.created_at <= dayEnd)
+          .map(l => l.actor_id)
+          .filter(Boolean),
+      ).size;
+
+      const dateStr = `${d.getDate().toString().padStart(2, '0')}/${(d.getMonth() + 1).toString().padStart(2, '0')}`;
+
+      dailyStats.push({
+        label: `${dateStr} (${dayNames[d.getDay()]})`,
+        shortLabel: dateStr,
+        dayOfWeek: dayNames[d.getDay()],
+        periodKey: d.toISOString().split('T')[0],
+        revenue: dRevenue,
+        logins: dLogins,
+      });
+    }
+
+    // 4. THỐNG KÊ THEO THÁNG (12 tháng của năm hiện tại)
+    const monthlyStats: any[] = [];
+    for (let m = 0; m < 12; m++) {
+      const mStart = new Date(currentYear, m, 1, 0, 0, 0, 0);
+      const mEnd = new Date(currentYear, m + 1, 0, 23, 59, 59, 999);
+
+      const mRevenue = allCompletedPayments
+        .filter(p => p.created_at && p.created_at >= mStart && p.created_at <= mEnd)
+        .reduce((sum, p) => sum + Number(p.amount), 0);
+
+      const mLogins = new Set(
+        allLogs
+          .filter(l => l.created_at && l.created_at >= mStart && l.created_at <= mEnd)
+          .map(l => l.actor_id)
+          .filter(Boolean),
+      ).size;
+
+      monthlyStats.push({
+        label: `Tháng ${m + 1}/${currentYear}`,
+        shortLabel: `T${m + 1}`,
+        periodKey: `${currentYear}-${(m + 1).toString().padStart(2, '0')}`,
+        revenue: mRevenue,
+        logins: mLogins,
+      });
+    }
+
+    // 5. THỐNG KÊ THEO NĂM (3 năm gần nhất: 2 năm trước đến năm nay)
+    const yearlyStats: any[] = [];
+    const minYear = Math.min(
+      currentYear - 2,
+      allCompletedPayments.length > 0 && allCompletedPayments[0].created_at
+        ? allCompletedPayments[0].created_at.getFullYear()
+        : currentYear - 2,
+    );
+
+    for (let y = minYear; y <= currentYear; y++) {
+      const yStart = new Date(y, 0, 1, 0, 0, 0, 0);
+      const yEnd = new Date(y, 11, 31, 23, 59, 59, 999);
+
+      const yRevenue = allCompletedPayments
+        .filter(p => p.created_at && p.created_at >= yStart && p.created_at <= yEnd)
+        .reduce((sum, p) => sum + Number(p.amount), 0);
+
+      const yLogins = new Set(
+        allLogs
+          .filter(l => l.created_at && l.created_at >= yStart && l.created_at <= yEnd)
+          .map(l => l.actor_id)
+          .filter(Boolean),
+      ).size;
+
+      yearlyStats.push({
+        label: `Năm ${y}`,
+        shortLabel: `${y}`,
+        periodKey: `${y}`,
+        revenue: yRevenue,
+        logins: yLogins,
+      });
+    }
+
+    return {
+      revenue: {
+        today: todayRevenue,
+        thisMonth: monthRevenue,
+        lastMonth: lastMonthRevenue,
+        total: totalRevenue,
+        totalTransactions,
+        growthPercent,
+      },
+      users: {
+        todayActiveUsers, // DAU
+        monthActiveUsers, // MAU
+        totalUsers,
+        newUsersToday,
+        newUsersThisMonth,
+      },
+      currentYear,
+      dailyStats,   // 14 ngày gần nhất
+      monthlyStats, // 12 tháng năm nay
+      yearlyStats,  // Theo năm
+    };
+  }
+
+  async cleanupOldAuditLogs(daysToKeep = 60) {
+    const cutoffDate = new Date();
+    cutoffDate.setDate(cutoffDate.getDate() - daysToKeep);
+
+    const deleted = await this.prisma.audit_logs.deleteMany({
+      where: {
+        created_at: { lt: cutoffDate },
+      },
+    });
+
+    this.logger.log(`[ADMIN-CLEANUP] 🧹 Đã xóa ${deleted.count} dòng log cũ hơn ${daysToKeep} ngày`);
+    return { deletedCount: deleted.count };
+  }
+
 }

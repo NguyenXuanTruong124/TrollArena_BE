@@ -6,6 +6,7 @@ import {
   UseGuards,
   HttpCode,
   HttpStatus,
+  Ip,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -159,8 +160,8 @@ export class AuthController {
   })
   @ApiResponse({ status: 200, description: 'Đăng nhập thành công' })
   @ApiResponse({ status: 401, description: 'Sai tài khoản hoặc mật khẩu' })
-  login(@Body() loginDto: LoginDto) {
-    return this.authService.login(loginDto);
+  login(@Body() loginDto: LoginDto, @Ip() ip?: string) {
+    return this.authService.login(loginDto, ip);
   }
 
   // 3.2 POST /api/auth/refresh-token
@@ -233,8 +234,8 @@ export class AuthController {
   })
   @ApiResponse({ status: 200, description: 'Đăng nhập SSO thành công' })
   @ApiResponse({ status: 401, description: 'Mã vé SSO không hợp lệ hoặc đã hết hạn' })
-  ssoLogin(@Body() ssoLoginDto: SsoLoginDto) {
-    return this.authService.loginWithSsoTicket(ssoLoginDto.ticket);
+  ssoLogin(@Body() ssoLoginDto: SsoLoginDto, @Ip() ip?: string) {
+    return this.authService.loginWithSsoTicket(ssoLoginDto.ticket, ip);
   }
 
 }
