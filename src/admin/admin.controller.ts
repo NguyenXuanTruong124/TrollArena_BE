@@ -164,5 +164,13 @@ export class AdminController {
       limit ? Number(limit) : 20,
     );
   }
-}
 
+  // 11. GET /api/admin/analytics/overview - Thống kê tổng quan Doanh thu & Người dùng đăng nhập
+  @Get('analytics/overview')
+  @ApiOperation({ summary: 'Lấy dữ liệu thống kê tổng quan doanh thu và người dùng (DAU, Doanh thu ngày/tháng)' })
+  @ApiResponse({ status: 200, description: 'Lấy thống kê thành công' })
+  getAnalyticsOverview() {
+    return this.adminService.getAnalyticsOverview();
+  }
+
+}

@@ -288,7 +288,7 @@ export class AuthService {
   // =========================================================================
   // 6. Đăng nhập tài khoản (Bằng Username + Password)
   // =========================================================================
-  async login(dto: LoginDto) {
+  async login(dto: LoginDto, ipAddress?: string) {
     this.logger.log(`[AUTH-LOGIN] 👉 Yêu cầu đăng nhập từ username: "${dto.username}"`);
 
     const user = await this.prisma.users.findUnique({
@@ -316,6 +316,7 @@ export class AuthService {
     // Sinh token mới
     const tokens = await this.generateTokens(user.id, user.username, user.role || 'user');
     await this.updateRefreshToken(user.id, tokens.refreshToken);
+    await this.recordDailyLogin(user.id, ipAddress);
 
     this.logger.log(
       `[AUTH-LOGIN] ✅ Đăng nhập thành công! User: "${user.username}" | Role: [${user.role}] | Coins: ${user.wallets?.coins ?? 0}`,
@@ -511,7 +512,7 @@ export class AuthService {
   // =========================================================================
   // 10. Đăng nhập bằng mã vé SSO (Dành cho Web Frontend)
   // =========================================================================
-  async loginWithSsoTicket(ticket: string) {
+  async loginWithSsoTicket(ticket: string, ipAddress?: string) {
     this.cleanExpiredSsoTickets();
 
     const ticketData = this.ssoTickets.get(ticket);
@@ -631,5 +632,35 @@ export class AuthService {
         updated_at: new Date(),
       },
     });
+  }
+
+  // Helper: Ghi nhận đăng nhập hàng ngày (Mỗi user chỉ lưu 1 lần / ngày để tránh bloat data)
+  private async recordDailyLogin(userId: string, ipAddress?: string) {
+    try {
+      const startOfDay = new Date();
+      startOfDay.setHours(0, 0, 0, 0);
+      const existingLog = await this.prisma.audit_logs.findFirst({
+        where: {
+          actor_id: userId,
+          action: 'USER_LOGIN',
+          created_at: { gte: startOfDay },
+        },
+        select: { id: true },
+      });
+      if (!existingLog) {
+        await this.prisma.audit_logs.create({
+          data: {
+            actor_id: userId,
+            action: 'USER_LOGIN',
+            entity_type: 'users',
+            entity_id: userId,
+            ip_address: ipAddress || null,
+          },
+        });
+        this.logger.log(`[AUTH-LOGIN] 📝 Đã ghi nhận DAU login hôm nay cho User ID: ${userId}`);
+      }
+    } catch (err: any) {
+      this.logger.warn(`[AUTH-LOGIN] ⚠️ Không thể ghi log đăng nhập: ${err?.message || err}`);
+    }
   }
 }
