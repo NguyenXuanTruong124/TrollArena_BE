@@ -18,7 +18,7 @@ import { UpdateGemPackageDto } from './dto/update-gem-package.dto';
 export class AdminService {
   private readonly logger = new Logger('AdminService');
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService) { }
 
   // 1. GET /api/admin/users - Danh sách người chơi
   async getUsers(page = 1, limit = 20, search?: string, status?: string) {
@@ -114,10 +114,10 @@ export class AdminService {
       updatedAt: user.updated_at,
       wallet: user.wallets
         ? {
-            coins: user.wallets.coins,
-            gems: user.wallets.gems,
-            updatedAt: user.wallets.updated_at,
-          }
+          coins: user.wallets.coins,
+          gems: user.wallets.gems,
+          updatedAt: user.wallets.updated_at,
+        }
         : null,
       stats: {
         totalPurchases: user._count.purchases,
@@ -376,14 +376,39 @@ export class AdminService {
   }
 
   // 9. GET /api/admin/payments - Lịch sử giao dịch nạp tiền
-  async getTransactions(page = 1, limit = 20) {
-    this.logger.log(`[ADMIN-PAYMENTS] 💳 Lấy danh sách giao dịch nạp tiền (Page: ${page})`);
+  async getTransactions(page = 1, limit = 20, search?: string, status?: string) {
+    this.logger.log(`[ADMIN-PAYMENTS] 💳 Lấy danh sách giao dịch nạp tiền (Page: ${page}, Limit: ${limit}, Search: "${search || ''}", Status: "${status || ''}")`);
 
     const skip = (page - 1) * limit;
+    const where: any = {};
+
+    if (status) {
+      if (status === 'completed' || status === 'success') {
+        where.status = { in: ['completed', 'PAID', 'success'] };
+      } else if (status === 'pending') {
+        where.status = 'pending';
+      } else if (status === 'failed') {
+        where.status = 'failed';
+      } else if (status === 'cancelled' || status === 'canceled') {
+        where.status = { in: ['cancelled', 'canceled'] };
+      } else {
+        where.status = status;
+      }
+    }
+
+    if (search && search.trim()) {
+      const s = search.trim();
+      where.OR = [
+        { gateway_transaction_id: { contains: s, mode: 'insensitive' } },
+        { users: { username: { contains: s, mode: 'insensitive' } } },
+        { users: { display_name: { contains: s, mode: 'insensitive' } } },
+      ];
+    }
 
     const [total, payments] = await Promise.all([
-      this.prisma.payments.count(),
+      this.prisma.payments.count({ where }),
       this.prisma.payments.findMany({
+        where,
         skip,
         take: limit,
         orderBy: { created_at: 'desc' },

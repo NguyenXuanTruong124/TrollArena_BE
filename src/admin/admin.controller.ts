@@ -141,14 +141,20 @@ export class AdminController {
   @ApiOperation({ summary: 'Xem lịch sử giao dịch nạp tiền (Admin Get Transactions)' })
   @ApiQuery({ name: 'page', required: false, example: 1 })
   @ApiQuery({ name: 'limit', required: false, example: 20 })
+  @ApiQuery({ name: 'search', required: false, description: 'Tìm theo mã GD hoặc username' })
+  @ApiQuery({ name: 'status', required: false, description: 'Lọc theo trạng thái' })
   @ApiResponse({ status: 200, description: 'Lấy danh sách giao dịch thành công' })
   getTransactions(
     @Query('page') page?: string,
     @Query('limit') limit?: string,
+    @Query('search') search?: string,
+    @Query('status') status?: string,
   ) {
     return this.adminService.getTransactions(
       page ? Number(page) : 1,
       limit ? Number(limit) : 20,
+      search,
+      status,
     );
   }
 
