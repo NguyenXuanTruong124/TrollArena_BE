@@ -2,6 +2,7 @@ import {
   Controller,
   Get,
   Post,
+  Put,
   Patch,
   Delete,
   Param,
@@ -24,6 +25,8 @@ import { CreateCategoryDto } from './dto/create-category.dto';
 import { UpdateCategoryDto } from './dto/update-category.dto';
 import { CreateItemDto } from './dto/create-item.dto';
 import { UpdateItemDto } from './dto/update-item.dto';
+import { CreateGemPackageDto } from './dto/create-gem-package.dto';
+import { UpdateGemPackageDto } from './dto/update-gem-package.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -173,4 +176,52 @@ export class AdminController {
     return this.adminService.getAnalyticsOverview();
   }
 
+  // =========================================================================
+  // 12. CRUD GÓI NẠP GEMS (/api/admin/gem-packages)
+  // =========================================================================
+  @Get('gem-packages')
+  @ApiOperation({ summary: 'Lấy danh sách các gói nạp Gems (Admin)' })
+  @ApiQuery({ name: 'search', required: false, description: 'Tìm theo tên gói' })
+  @ApiQuery({ name: 'status', required: false, enum: ['active', 'inactive'] })
+  @ApiResponse({ status: 200, description: 'Lấy danh sách gói nạp thành công' })
+  getGemPackages(
+    @Query('search') search?: string,
+    @Query('status') status?: string,
+  ) {
+    return this.adminService.getGemPackages(search, status);
+  }
+
+  @Post('gem-packages')
+  @ApiOperation({ summary: 'Tạo gói nạp Gems mới' })
+  @ApiResponse({ status: 201, description: 'Tạo gói nạp thành công' })
+  createGemPackage(@Body() dto: CreateGemPackageDto) {
+    return this.adminService.createGemPackage(dto);
+  }
+
+  @Put('gem-packages/:id')
+  @ApiOperation({ summary: 'Cập nhật thông tin gói nạp Gems' })
+  @ApiParam({ name: 'id', description: 'ID gói nạp' })
+  @ApiResponse({ status: 200, description: 'Cập nhật gói nạp thành công' })
+  updateGemPackage(
+    @Param('id') id: string,
+    @Body() dto: UpdateGemPackageDto,
+  ) {
+    return this.adminService.updateGemPackage(id, dto);
+  }
+
+  @Delete('gem-packages/:id')
+  @ApiOperation({ summary: 'Xóa gói nạp Gems' })
+  @ApiParam({ name: 'id', description: 'ID gói nạp' })
+  @ApiResponse({ status: 200, description: 'Xóa gói nạp thành công' })
+  deleteGemPackage(@Param('id') id: string) {
+    return this.adminService.deleteGemPackage(id);
+  }
+
+  @Patch('gem-packages/:id/toggle')
+  @ApiOperation({ summary: 'Bật / tắt trạng thái kích hoạt của gói nạp' })
+  @ApiParam({ name: 'id', description: 'ID gói nạp' })
+  @ApiResponse({ status: 200, description: 'Đổi trạng thái gói nạp thành công' })
+  toggleGemPackageStatus(@Param('id') id: string) {
+    return this.adminService.toggleGemPackageStatus(id);
+  }
 }

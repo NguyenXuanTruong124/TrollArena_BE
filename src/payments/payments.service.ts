@@ -10,11 +10,7 @@ import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../prisma/prisma.service';
 import { CurrencyService } from '../currency/currency.service';
 import { PayOS } from '@payos/node';
-import {
-  GEM_PACKAGES,
-  calculateGemsFromAmount,
-  GemPackage,
-} from './payments.constants';
+import { GemPackage } from './payments.constants';
 import { CreatePaymentDto } from './dto/create-payment.dto';
 import { Prisma } from '@prisma/client';
 
@@ -58,15 +54,75 @@ export class PaymentsService implements OnModuleInit {
         this.logger.error(`[PAYMENT-CRON-CLEANUP] Lỗi: ${err?.message}`);
       });
     }, 5 * 60 * 1000);
+
+    // 3. Tự động nạp 6 gói nạp mẫu vào DB nếu bảng gem_packages đang rỗng
+    this.seedDefaultPackagesIfEmpty().catch((err) => {
+      this.logger.warn(`[GEM-PACKAGES-SEED] ${err?.message}`);
+    });
+  }
+
+  private async seedDefaultPackagesIfEmpty() {
+    try {
+      const model = (this.prisma as any).gem_packages;
+      if (!model) return;
+
+      const count = await model.count();
+      if (count === 0) {
+        this.logger.log('[GEM-PACKAGES-SEED] 🌱 Đang khởi tạo 6 gói nạp mẫu vào Database...');
+        const defaultPackages = [
+          { name: 'Túi Gems Nhỏ', amount_vnd: 10000, gem_amount: 50, description: 'Nạp 10.000đ nhận 50 Gems' },
+          { name: 'Túi Gems Vừa', amount_vnd: 20000, gem_amount: 110, description: 'Nạp 20.000đ nhận 110 Gems' },
+          { name: 'Rương Gems Đồng', amount_vnd: 50000, gem_amount: 300, description: 'Nạp 50.000đ nhận 300 Gems' },
+          { name: 'Rương Gems Bạc', amount_vnd: 100000, gem_amount: 650, description: 'Nạp 100.000đ nhận 650 Gems' },
+          { name: 'Rương Gems Vàng', amount_vnd: 200000, gem_amount: 1400, description: 'Nạp 200.000đ nhận 1400 Gems' },
+          { name: 'Kho Báu Gems Hoàng Gia', amount_vnd: 500000, gem_amount: 4000, description: 'Nạp 500.000đ nhận 4000 Gems' },
+        ];
+
+        for (const pkg of defaultPackages) {
+          await model.create({
+            data: {
+              ...pkg,
+              is_active: true,
+            },
+          });
+        }
+        this.logger.log('[GEM-PACKAGES-SEED] ✅ Đã nạp thành công 6 gói nạp mẫu vào Database!');
+      }
+    } catch (err: any) {
+      this.logger.warn(`[GEM-PACKAGES-SEED] Không thể auto-seed gói nạp: ${err?.message}`);
+    }
   }
 
   // =========================================================================
   // 1. GET /api/payments/packages - Lấy danh sách gói nạp Gems
   // =========================================================================
-  getGemPackages(): { packages: GemPackage[]; conversionRateText: string } {
+  async getGemPackages(): Promise<{ packages: any[]; conversionRateText: string }> {
+    try {
+      const dbPackages = await (this.prisma as any).gem_packages?.findMany({
+        where: { is_active: true },
+        orderBy: { amount_vnd: 'asc' },
+      });
+      if (dbPackages && dbPackages.length > 0) {
+        return {
+          packages: dbPackages.map((p: any) => ({
+            id: p.id,
+            name: p.name,
+            amountVnd: p.amount_vnd,
+            totalGems: p.gem_amount,
+            gemAmount: p.gem_amount,
+            description: p.description || '',
+            isActive: p.is_active,
+          })),
+          conversionRateText: 'Chọn gói nạp để nhận Gems tương ứng',
+        };
+      }
+    } catch (err: any) {
+      this.logger.warn(`[GEM-PACKAGES] Không thể truy vấn DB gói nạp: ${err?.message}`);
+    }
+
     return {
-      packages: GEM_PACKAGES,
-      conversionRateText: 'Tỷ lệ cơ bản: 1.000 VNĐ = 5 Gems (Nạp càng nhiều thưởng càng cao)',
+      packages: [],
+      conversionRateText: 'Chọn gói nạp để nhận Gems tương ứng',
     };
   }
 
@@ -87,29 +143,34 @@ export class PaymentsService implements OnModuleInit {
       throw new NotFoundException('Không tìm thấy người chơi');
     }
 
-    let finalAmount = 0;
-    let finalGems = 0;
-    let packageName = 'Nạp tùy chọn';
-
-    if (dto.packageId) {
-      const selectedPackage = GEM_PACKAGES.find((p) => p.id === dto.packageId);
-      if (!selectedPackage) {
-        throw new BadRequestException(`Gói nạp "${dto.packageId}" không hợp lệ`);
-      }
-      finalAmount = selectedPackage.amountVnd;
-      finalGems = selectedPackage.totalGems;
-      packageName = selectedPackage.name;
-    } else if (dto.amount) {
-      if (dto.amount < 10000) {
-        throw new BadRequestException('Số tiền nạp tối thiểu là 10.000 VNĐ');
-      }
-      finalAmount = Math.round(dto.amount);
-      const calculated = calculateGemsFromAmount(finalAmount);
-      finalGems = calculated.totalGems;
-      packageName = `Nạp ${finalAmount.toLocaleString('vi-VN')}đ`;
-    } else {
-      throw new BadRequestException('Vui lòng chọn mã gói nạp (packageId) hoặc nhập số tiền (amount)');
+    if (!dto.packageId) {
+      throw new BadRequestException('Vui lòng chọn gói nạp (packageId)');
     }
+
+    let selectedPackage: any = null;
+    try {
+      const pkg = await (this.prisma as any).gem_packages?.findFirst({
+        where: { id: dto.packageId, is_active: true },
+      });
+      if (pkg) {
+        selectedPackage = {
+          id: pkg.id,
+          name: pkg.name,
+          amountVnd: pkg.amount_vnd,
+          totalGems: pkg.gem_amount,
+        };
+      }
+    } catch (err: any) {
+      this.logger.error(`[PAYMENT-CREATE] Lỗi truy vấn DB gói nạp: ${err?.message}`);
+    }
+
+    if (!selectedPackage) {
+      throw new BadRequestException(`Gói nạp "${dto.packageId}" không hợp lệ hoặc đã bị khóa`);
+    }
+
+    const finalAmount = selectedPackage.amountVnd;
+    const finalGems = selectedPackage.totalGems;
+    const packageName = selectedPackage.name;
 
     // Tạo mã orderCode duy nhất (PayOS quy định orderCode là số nguyên an toàn)
     // Dùng timestamp kết hợp 4 số ngẫu nhiên đảm bảo tính duy nhất và không bị trùng
