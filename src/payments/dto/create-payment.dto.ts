@@ -1,28 +1,26 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  IsNotEmpty,
   IsOptional,
   IsString,
   IsNumber,
-  Min,
 } from 'class-validator';
 
 export class CreatePaymentDto {
-  @ApiPropertyOptional({
-    description: 'Mã gói nạp Gems (vd: GEM_50, GEM_110, GEM_300, GEM_650, GEM_1400, GEM_4000)',
-    example: 'GEM_110',
+  @ApiProperty({
+    description: 'ID gói nạp Gems (UUID từ bảng gem_packages)',
+    example: 'd9b2d63d-a232-4e0e-9c2b-e7b8f9e12345',
   })
-  @IsOptional()
+  @IsNotEmpty({ message: 'Vui lòng chọn gói nạp (packageId)' })
   @IsString()
-  packageId?: string;
+  packageId: string;
 
   @ApiPropertyOptional({
-    description: 'Số tiền VND nạp tùy chọn (tối thiểu 10.000đ). Nếu đã truyền packageId thì có thể bỏ trống trường này.',
+    description: 'Số tiền VND nạp (tùy chọn)',
     example: 20000,
-    minimum: 10000,
   })
   @IsOptional()
   @IsNumber()
-  @Min(10000, { message: 'Số tiền nạp tối thiểu là 10.000 VNĐ' })
   amount?: number;
 
   @ApiPropertyOptional({

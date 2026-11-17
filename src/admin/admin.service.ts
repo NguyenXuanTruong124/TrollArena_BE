@@ -11,6 +11,8 @@ import { CreateCategoryDto } from './dto/create-category.dto';
 import { UpdateCategoryDto } from './dto/update-category.dto';
 import { CreateItemDto } from './dto/create-item.dto';
 import { UpdateItemDto } from './dto/update-item.dto';
+import { CreateGemPackageDto } from './dto/create-gem-package.dto';
+import { UpdateGemPackageDto } from './dto/update-gem-package.dto';
 
 @Injectable()
 export class AdminService {
@@ -647,4 +649,133 @@ export class AdminService {
     return { deletedCount: deleted.count };
   }
 
+  // =========================================================================
+  // CRUD Quản lý gói nạp Gems (gem_packages)
+  // =========================================================================
+  async getGemPackages(search?: string, status?: string) {
+    this.logger.log(`[ADMIN-GEM-PACKAGES] 💎 Lấy danh sách gói nạp (Search: "${search || ''}", Status: "${status || ''}")`);
+
+    try {
+      const where: any = {};
+      if (status === 'active') {
+        where.is_active = true;
+      } else if (status === 'inactive') {
+        where.is_active = false;
+      }
+
+      if (search && search.trim()) {
+        where.name = { contains: search.trim(), mode: 'insensitive' };
+      }
+
+      const packages = await (this.prisma as any).gem_packages.findMany({
+        where,
+        orderBy: { amount_vnd: 'asc' },
+      });
+
+      return packages.map((p: any) => ({
+        id: p.id,
+        name: p.name,
+        amount_vnd: p.amount_vnd,
+        gem_amount: p.gem_amount,
+        description: p.description || '',
+        is_active: p.is_active,
+        created_at: p.created_at,
+        updated_at: p.updated_at,
+      }));
+    } catch (err: any) {
+      this.logger.warn(`[ADMIN-GEM-PACKAGES] ⚠️ Lỗi truy vấn DB gói nạp: ${err?.message}`);
+      return [];
+    }
+  }
+
+  private ensureGemPackagesModel() {
+    if (!(this.prisma as any).gem_packages) {
+      throw new BadRequestException(
+        'Prisma Client chưa nhận diện model gem_packages. Vui lòng tạm tắt server (Ctrl+C), chạy "npx prisma generate" (và "npx prisma db push"), rồi bật lại server.',
+      );
+    }
+    return (this.prisma as any).gem_packages;
+  }
+
+  async createGemPackage(dto: CreateGemPackageDto) {
+    this.logger.log(`[ADMIN-GEM-PACKAGES] ➕ Tạo gói nạp: "${dto.name}" - ${dto.amount_vnd}đ -> ${dto.gem_amount} gems`);
+    const model = this.ensureGemPackagesModel();
+
+    return model.create({
+      data: {
+        name: dto.name.trim(),
+        amount_vnd: dto.amount_vnd,
+        gem_amount: dto.gem_amount,
+        description: dto.description?.trim() || null,
+        is_active: dto.is_active ?? true,
+      },
+    });
+  }
+
+  async updateGemPackage(id: string, dto: UpdateGemPackageDto) {
+    this.logger.log(`[ADMIN-GEM-PACKAGES] ✏️ Cập nhật gói nạp ID: ${id}`);
+    const model = this.ensureGemPackagesModel();
+
+    const existing = await model.findUnique({
+      where: { id },
+    });
+    if (!existing) {
+      throw new NotFoundException(`Không tìm thấy gói nạp ID: ${id}`);
+    }
+
+    const data: any = { updated_at: new Date() };
+    if (dto.name !== undefined) data.name = dto.name.trim();
+    if (dto.amount_vnd !== undefined) data.amount_vnd = dto.amount_vnd;
+    if (dto.gem_amount !== undefined) data.gem_amount = dto.gem_amount;
+    if (dto.description !== undefined) data.description = dto.description?.trim() || null;
+    if (dto.is_active !== undefined) data.is_active = dto.is_active;
+
+    return model.update({
+      where: { id },
+      data,
+    });
+  }
+
+  async deleteGemPackage(id: string) {
+    this.logger.log(`[ADMIN-GEM-PACKAGES] 🗑️ Xóa gói nạp ID: ${id}`);
+    const model = this.ensureGemPackagesModel();
+
+    const existing = await model.findUnique({
+      where: { id },
+    });
+    if (!existing) {
+      throw new NotFoundException(`Không tìm thấy gói nạp ID: ${id}`);
+    }
+
+    await model.delete({
+      where: { id },
+    });
+
+    return { message: 'Đã xóa gói nạp thành công', id };
+  }
+
+  async toggleGemPackageStatus(id: string) {
+    this.logger.log(`[ADMIN-GEM-PACKAGES] 🔄 Bật/tắt trạng thái gói nạp ID: ${id}`);
+    const model = this.ensureGemPackagesModel();
+
+    const existing = await model.findUnique({
+      where: { id },
+    });
+    if (!existing) {
+      throw new NotFoundException(`Không tìm thấy gói nạp ID: ${id}`);
+    }
+
+    const updated = await model.update({
+      where: { id },
+      data: {
+        is_active: !existing.is_active,
+        updated_at: new Date(),
+      },
+    });
+
+    return {
+      message: `Đã ${updated.is_active ? 'kích hoạt' : 'ẩn'} gói nạp thành công`,
+      package: updated,
+    };
+  }
 }
