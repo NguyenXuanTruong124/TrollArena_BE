@@ -584,9 +584,9 @@ export class AuthService {
     const payload = { sub: userId, username, role };
 
     const accessExpiryMinutes =
-      this.configService.get<number>('JWT_ACCESS_EXPIRY_MINUTES', 60);
+      this.configService.get<number>('JWT_ACCESS_EXPIRY_MINUTES', 30);
     const refreshExpiryMinutes =
-      this.configService.get<number>('JWT_REFRESH_EXPIRY_MINUTES', 30);
+      this.configService.get<number>('JWT_REFRESH_EXPIRY_MINUTES', 4320); // Mặc định 3 ngày (3 * 24 * 60 = 4320 phút)
 
     const accessSecret = this.configService.get<string>(
       'JWT_SECRET',
