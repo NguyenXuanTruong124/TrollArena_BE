@@ -166,6 +166,7 @@ export class AuthService {
         email: newUser.email,
         displayName: newUser.display_name,
         avatar: (newUser as any).avatar || 'avatar_01',
+        equippedSkin: 'reiny_default',
         role: newUser.role,
       },
       ...tokens,
@@ -285,6 +286,39 @@ export class AuthService {
     };
   }
 
+  // Helper: Lấy tên skin 3D đang trang bị của người chơi
+  private async getUserEquippedSkin(userId: string): Promise<string> {
+    const record = await this.prisma.user_inventory.findFirst({
+      where: {
+        user_id: userId,
+        is_equipped: true,
+        items: {
+          OR: [
+            { name: { startsWith: 'reiny_' } },
+            { categories: { name: { contains: 'skin', mode: 'insensitive' } } },
+          ],
+        },
+      },
+      include: { items: true },
+      orderBy: { acquired_at: 'desc' },
+    });
+
+    if (record?.items?.name) {
+      return record.items.name;
+    }
+
+    const user = await this.prisma.users.findUnique({
+      where: { id: userId },
+      select: { avatar: true },
+    });
+
+    if (user?.avatar && user.avatar.startsWith('reiny_')) {
+      return user.avatar;
+    }
+
+    return 'reiny_default';
+  }
+
   // =========================================================================
   // 6. Đăng nhập tài khoản (Bằng Username + Password)
   // =========================================================================
@@ -318,8 +352,10 @@ export class AuthService {
     await this.updateRefreshToken(user.id, tokens.refreshToken);
     await this.recordDailyLogin(user.id, ipAddress);
 
+    const equippedSkin = await this.getUserEquippedSkin(user.id);
+
     this.logger.log(
-      `[AUTH-LOGIN] ✅ Đăng nhập thành công! User: "${user.username}" | Role: [${user.role}] | Coins: ${user.wallets?.coins ?? 0}`,
+      `[AUTH-LOGIN] ✅ Đăng nhập thành công! User: "${user.username}" | Role: [${user.role}] | Skin: [${equippedSkin}] | Coins: ${user.wallets?.coins ?? 0}`,
     );
 
     return {
@@ -330,6 +366,7 @@ export class AuthService {
         email: user.email,
         displayName: user.display_name,
         avatar: (user as any).avatar || 'avatar_01',
+        equippedSkin,
         role: user.role,
         wallets: user.wallets
           ? {
@@ -551,6 +588,8 @@ export class AuthService {
       `[AUTH-SSO] ✅ Đăng nhập SSO thành công qua Web cho User "${user.username}"`,
     );
 
+    const equippedSkin = await this.getUserEquippedSkin(user.id);
+
     return {
       message: 'Đăng nhập SSO thành công',
       user: {
@@ -559,6 +598,7 @@ export class AuthService {
         email: user.email,
         displayName: user.display_name,
         avatar: (user as any).avatar || 'avatar_01',
+        equippedSkin,
         role: user.role,
         wallets: user.wallets
           ? {

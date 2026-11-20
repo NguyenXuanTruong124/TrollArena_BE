@@ -282,7 +282,6 @@ export class AdminService {
       data: {
         name: cleanName,
         category_id: dto.categoryId,
-        item_type: dto.itemType || 'weapon',
         price: dto.price,
         currency_type: dto.currencyType || 'coins',
         is_active: dto.isActive ?? true,
@@ -338,7 +337,6 @@ export class AdminService {
       data: {
         ...(cleanName !== undefined && { name: cleanName }),
         ...(dto.categoryId !== undefined && { category_id: dto.categoryId }),
-        ...(dto.itemType && { item_type: dto.itemType }),
         ...(dto.price !== undefined && { price: dto.price }),
         ...(dto.currencyType && { currency_type: dto.currencyType }),
         ...(dto.isActive !== undefined && { is_active: dto.isActive }),

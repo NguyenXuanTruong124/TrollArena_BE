@@ -68,7 +68,6 @@ model items {
   id             String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   category_id    String?          @db.Uuid
   name           String           @db.VarChar
-  item_type      String?          @db.VarChar
   price          Int?             @default(0)
   currency_type  String?          @default("coins") @db.VarChar
   is_active      Boolean?         @default(true)

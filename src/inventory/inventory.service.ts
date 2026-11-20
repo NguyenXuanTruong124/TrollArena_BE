@@ -117,7 +117,7 @@ export class InventoryService {
   async equipItem(userId: string, itemId: string) {
     this.logger.log(`[INVENTORY-EQUIP] ⚔️ User ${userId} muốn trang bị vật phẩm: ${itemId}`);
 
-    // Kiểm tra vật phẩm có trong kho đồ không (hỗ trợ cả item_id, user_inventory.id và name)
+    // 1. Kiểm tra vật phẩm trong kho đồ (kèm category trong 1 truy vấn duy nhất)
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(itemId);
     const inventoryItem = await this.prisma.user_inventory.findFirst({
       where: {
@@ -127,7 +127,11 @@ export class InventoryService {
           : { items: { name: itemId } }),
       },
       include: {
-        items: true,
+        items: {
+          include: {
+            categories: { select: { id: true, name: true } },
+          },
+        },
       },
     });
 
@@ -136,68 +140,78 @@ export class InventoryService {
       throw new NotFoundException('Bạn chưa sở hữu vật phẩm này trong kho đồ!');
     }
 
-    if (inventoryItem.is_equipped) {
-      this.logger.log(`[INVENTORY-EQUIP] ℹ️ Vật phẩm "${inventoryItem.items?.name}" đã được trang bị sẵn`);
-      return {
-        message: 'Vật phẩm này đã được trang bị sẵn',
-        item: inventoryItem,
-      };
-    }
-
-    const itemType = inventoryItem.items?.item_type;
     const categoryId = inventoryItem.items?.category_id;
+    const catName = inventoryItem.items?.categories?.name?.toLowerCase() || '';
+    const itemName = inventoryItem.items?.name || '';
+    const isCharacterSkin =
+      itemName.startsWith('reiny_') ||
+      catName.includes('character') ||
+      catName.includes('skin') ||
+      catName.includes('trang phục');
 
-    // Trong Transaction: Gỡ các món cùng loại / cùng danh mục trước, sau đó trang bị món này
-    const result = await this.prisma.$transaction(async (tx) => {
-      // 1. Tìm và gỡ các món cùng item_type hoặc cùng category_id đang được trang bị
-      if (itemType || categoryId) {
-        const sameTypeEquipped = await tx.user_inventory.findMany({
-          where: {
-            user_id: userId,
-            is_equipped: true,
-            items: {
-              OR: [
-                ...(itemType ? [{ item_type: itemType }] : []),
-                ...(categoryId ? [{ category_id: categoryId }] : []),
-              ],
-            },
+    // 2. Tìm nhanh các món đang trang bị của user (chỉ quét các món is_equipped = true, thường chỉ 1-2 món)
+    const equippedRecords = await this.prisma.user_inventory.findMany({
+      where: {
+        user_id: userId,
+        is_equipped: true,
+        id: { not: inventoryItem.id },
+      },
+      select: {
+        id: true,
+        items: {
+          select: {
+            category_id: true,
+            name: true,
           },
-        });
+        },
+      },
+    });
 
-        for (const equipped of sameTypeEquipped) {
-          await tx.user_inventory.update({
-            where: { id: equipped.id },
+    // Lọc trong bộ nhớ (0ms): món nào cùng danh mục hoặc cùng là skin nhân vật thì cần tháo
+    const idsToUnequip = equippedRecords
+      .filter((rec) => {
+        if (categoryId && rec.items?.category_id === categoryId) return true;
+        if (isCharacterSkin && (rec.items?.name?.startsWith('reiny_') || false)) return true;
+        return false;
+      })
+      .map((rec) => rec.id);
+
+    // 3. Thực thi transaction ngắn gọn (chỉ gồm updateMany tháo đồ cũ + update kích hoạt món mới)
+    const result = await this.prisma.$transaction(
+      async (tx) => {
+        if (idsToUnequip.length > 0) {
+          await tx.user_inventory.updateMany({
+            where: { id: { in: idsToUnequip } },
             data: { is_equipped: false },
           });
         }
-      }
 
-      // 2. Trang bị món mới
-      const equipped = await tx.user_inventory.update({
-        where: { id: inventoryItem.id },
-        data: { is_equipped: true },
-        include: {
-          items: true,
-        },
-      });
-
-      // 3. Nếu là skin, cập nhật luôn avatar đại diện của user
-      const finalItemType = itemType || equipped.items?.item_type;
-      if (finalItemType === 'skin' && equipped.items?.name) {
-        await tx.users.update({
-          where: { id: userId },
-          data: { avatar: equipped.items.name },
+        const equipped = await tx.user_inventory.update({
+          where: { id: inventoryItem.id },
+          data: { is_equipped: true },
+          include: {
+            items: true,
+          },
         });
-      }
 
-      return equipped;
-    });
+        if (isCharacterSkin && equipped.items?.name) {
+          await tx.users.update({
+            where: { id: userId },
+            data: { avatar: equipped.items.name },
+          });
+        }
+
+        return equipped;
+      },
+      { maxWait: 10000, timeout: 15000 },
+    );
 
     this.logger.log(`[INVENTORY-EQUIP] ✅ Đã trang bị thành công món: "${result.items?.name}"`);
 
     return {
       message: `Trang bị thành công vật phẩm "${result.items?.name}"`,
       item: result,
+      equippedSkin: result.items?.name,
     };
   }
 
