@@ -25,16 +25,6 @@ export class CreateItemDto {
   @IsOptional()
   categoryId?: string;
 
-  @ApiProperty({
-    example: 'weapon',
-    description: 'Loại vật phẩm (weapon, skin, emote, consumable...)',
-    required: false,
-    default: 'weapon',
-  })
-  @IsString()
-  @IsOptional()
-  itemType?: string;
-
   @ApiProperty({ example: 500, description: 'Giá tiền' })
   @IsInt()
   @Min(0, { message: 'Giá tiền phải lớn hơn hoặc bằng 0' })

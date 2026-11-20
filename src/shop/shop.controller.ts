@@ -54,18 +54,22 @@ export class ItemsController {
   @ApiQuery({ name: 'search', required: false, type: String, description: 'Tìm theo tên vật phẩm' })
   @ApiQuery({ name: 'page', required: false, example: 1 })
   @ApiQuery({ name: 'limit', required: false, example: 20 })
+  @ApiQuery({ name: 'all', required: false, type: Boolean, description: 'Lấy tất cả bao gồm vật phẩm đã ẩn (cho Admin)' })
   @ApiResponse({ status: 200, description: 'Lấy danh sách vật phẩm thành công' })
   getItems(
     @Query('categoryId') categoryId?: string,
     @Query('search') search?: string,
     @Query('page') page?: string,
     @Query('limit') limit?: string,
+    @Query('all') all?: string,
   ) {
+    const isAll = all === 'true' || all === '1';
     return this.shopService.getItems(
       categoryId,
       search,
       page ? Number(page) : 1,
       limit ? Number(limit) : 20,
+      isAll,
     );
   }
 

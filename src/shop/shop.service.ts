@@ -43,13 +43,16 @@ export class ShopService {
   }
 
   // 2. GET /api/items - Danh sách vật phẩm đang bán trong Shop
-  async getItems(categoryId?: string, search?: string, page = 1, limit = 20) {
+  async getItems(categoryId?: string, search?: string, page = 1, limit = 20, all = false) {
     this.logger.log(
-      `[SHOP-ITEMS] 🛒 Xem danh sách vật phẩm (Category: ${categoryId || 'Tất cả'}, Search: "${search || ''}")`,
+      `[SHOP-ITEMS] 🛒 Xem danh sách vật phẩm (Category: ${categoryId || 'Tất cả'}, Search: "${search || ''}", all: ${all})`,
     );
 
     const skip = (page - 1) * limit;
-    const where: any = { is_active: true };
+    const where: any = {};
+    if (!all) {
+      where.is_active = true;
+    }
 
     if (categoryId) {
       where.category_id = categoryId;
@@ -231,7 +234,6 @@ export class ShopService {
       purchasedItem: {
         id: item.id,
         name: item.name,
-        itemType: item.item_type,
         pricePaid: totalPrice,
         currencyUsed: item.currency_type,
       },

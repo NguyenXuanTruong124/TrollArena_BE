@@ -14,6 +14,40 @@ export class UsersService {
 
   constructor(private readonly prisma: PrismaService) {}
 
+  // Helper: Lấy tên skin 3D đang trang bị của người chơi
+  private async getUserEquippedSkin(userId: string): Promise<string> {
+    const record = await this.prisma.user_inventory.findFirst({
+      where: {
+        user_id: userId,
+        is_equipped: true,
+        items: {
+          OR: [
+            { name: { startsWith: 'reiny_' } },
+            { categories: { name: { contains: 'skin', mode: 'insensitive' } } },
+          ],
+        },
+      },
+      include: { items: true },
+      orderBy: { acquired_at: 'desc' },
+    });
+
+    if (record?.items?.name) {
+      return record.items.name;
+    }
+
+    const user = await this.prisma.users.findUnique({
+      where: { id: userId },
+      select: { avatar: true },
+    });
+
+    if (user?.avatar && user.avatar.startsWith('reiny_')) {
+      return user.avatar;
+    }
+
+    return 'reiny_default';
+  }
+
+
   // 1. Get My Profile (Người chơi xem hồ sơ của chính mình)
   async getMyProfile(userId: string) {
     this.logger.log(`[USERS-ME] 👤 Lấy hồ sơ cá nhân cho User ID: ${userId}`);
@@ -40,6 +74,7 @@ export class UsersService {
       email: user.email,
       displayName: user.display_name,
       avatar: (user as any).avatar || 'avatar_01',
+      equippedSkin: await this.getUserEquippedSkin(userId),
       role: user.role,
       status: user.status,
       createdAt: user.created_at,
@@ -154,6 +189,7 @@ export class UsersService {
         role: true,
         status: true,
         updated_at: true,
+        wallets: true,
       },
     });
 
@@ -169,9 +205,23 @@ export class UsersService {
         email: updatedUser.email,
         displayName: updatedUser.display_name,
         avatar: (updatedUser as any).avatar || 'avatar_01',
+        equippedSkin: await this.getUserEquippedSkin(userId),
         role: updatedUser.role,
         status: updatedUser.status,
         updatedAt: updatedUser.updated_at,
+        wallet: updatedUser.wallets
+          ? {
+              coins: updatedUser.wallets.coins ?? 0,
+              gems: updatedUser.wallets.gems ?? 0,
+              updatedAt: updatedUser.wallets.updated_at,
+            }
+          : { coins: 0, gems: 0, updatedAt: null },
+        wallets: updatedUser.wallets
+          ? {
+              coins: updatedUser.wallets.coins ?? 0,
+              gems: updatedUser.wallets.gems ?? 0,
+            }
+          : { coins: 0, gems: 0 },
       },
     };
   }
