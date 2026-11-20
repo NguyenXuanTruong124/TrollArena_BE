@@ -14,16 +14,32 @@ export class ShopService {
   constructor(private readonly prisma: PrismaService) {}
 
   // 1. GET /api/categories - Lấy danh mục đang mở
-  async getCategories() {
-    this.logger.log(`[SHOP-CATEGORIES] 📁 Lấy danh sách danh mục vật phẩm`);
+  async getCategories(all = false) {
+    this.logger.log(`[SHOP-CATEGORIES] 📁 Lấy danh sách danh mục vật phẩm (all: ${all})`);
+
+    const where: any = {};
+    if (!all) {
+      where.is_active = true;
+    }
 
     const categories = await this.prisma.categories.findMany({
-      where: { is_active: true },
+      where,
+      include: {
+        _count: {
+          select: { items: true },
+        },
+      },
       orderBy: { id: 'asc' },
     });
 
-    this.logger.log(`[SHOP-CATEGORIES] ✅ Tìm thấy ${categories.length} danh mục đang hoạt động`);
-    return categories;
+    const mapped = categories.map((c) => ({
+      ...c,
+      isActive: c.is_active ?? true,
+      itemCount: c._count?.items ?? 0,
+    }));
+
+    this.logger.log(`[SHOP-CATEGORIES] ✅ Tìm thấy ${mapped.length} danh mục (all: ${all})`);
+    return mapped;
   }
 
   // 2. GET /api/items - Danh sách vật phẩm đang bán trong Shop

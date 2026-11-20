@@ -33,8 +33,10 @@ export class CategoriesController {
   @Get()
   @ApiOperation({ summary: 'Lấy danh sách danh mục vật phẩm (Get Categories)' })
   @ApiResponse({ status: 200, description: 'Lấy danh mục thành công' })
-  getCategories() {
-    return this.shopService.getCategories();
+  @ApiQuery({ name: 'all', required: false, type: Boolean, description: 'Lấy tất cả danh mục bao gồm cả danh mục ẩn (cho Admin)' })
+  getCategories(@Query('all') all?: string) {
+    const isAll = all === 'true' || all === '1';
+    return this.shopService.getCategories(isAll);
   }
 }
 
