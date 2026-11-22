@@ -113,7 +113,7 @@ export class PaymentsService implements OnModuleInit {
             description: p.description || '',
             isActive: p.is_active,
           })),
-          conversionRateText: 'Chọn gói nạp để nhận Gems tương ứng',
+          conversionRateText: 'Select a top-up package to receive the corresponding amount of Gems',
         };
       }
     } catch (err: any) {
@@ -122,7 +122,7 @@ export class PaymentsService implements OnModuleInit {
 
     return {
       packages: [],
-      conversionRateText: 'Chọn gói nạp để nhận Gems tương ứng',
+      conversionRateText: 'Select a top-up package to receive the corresponding amount of Gems',
     };
   }
 
