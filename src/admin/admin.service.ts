@@ -434,17 +434,45 @@ export class AdminService {
   }
 
   // 10. GET /api/admin/matches - Lịch sử trận đấu
-  async getMatchHistory(page = 1, limit = 20) {
-    this.logger.log(`[ADMIN-MATCHES] 🏆 Lấy lịch sử các trận đấu (Page: ${page})`);
+  async getMatchHistory(page = 1, limit = 20, search?: string, status?: string, order: 'desc' | 'asc' = 'desc') {
+    this.logger.log(`[ADMIN-MATCHES] 🏆 Lấy lịch sử các trận đấu (Page: ${page}, Limit: ${limit}, Order: ${order})`);
 
     const skip = (page - 1) * limit;
 
+    const where: any = {};
+
+    if (status && status !== 'all') {
+      where.status = status;
+    }
+
+    if (search && search.trim()) {
+      const q = search.trim();
+      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(q);
+      const orConditions: any[] = [
+        { session_id: { contains: q, mode: 'insensitive' } },
+        { game_mode: { contains: q, mode: 'insensitive' } },
+        { maps: { name: { contains: q, mode: 'insensitive' } } },
+        { match_players: { some: { users: { username: { contains: q, mode: 'insensitive' } } } } },
+        { match_players: { some: { users: { display_name: { contains: q, mode: 'insensitive' } } } } },
+      ];
+      if (isUuid) {
+        orConditions.unshift({ id: { equals: q } });
+      }
+      where.OR = orConditions;
+    }
+
+    const sortDirection = order === 'asc' ? 'asc' : 'desc';
+
     const [total, matches] = await Promise.all([
-      this.prisma.matches.count(),
+      this.prisma.matches.count({ where }),
       this.prisma.matches.findMany({
+        where,
         skip,
         take: limit,
-        orderBy: { start_time: 'desc' },
+        orderBy: [
+          { start_time: sortDirection },
+          { end_time: sortDirection },
+        ],
         include: {
           maps: true,
           game_servers: true,

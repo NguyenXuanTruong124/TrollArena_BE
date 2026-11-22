@@ -163,14 +163,23 @@ export class AdminController {
   @ApiOperation({ summary: 'Xem lịch sử các trận đấu (Admin Get Match History)' })
   @ApiQuery({ name: 'page', required: false, example: 1 })
   @ApiQuery({ name: 'limit', required: false, example: 20 })
+  @ApiQuery({ name: 'search', required: false, example: 'Frozen' })
+  @ApiQuery({ name: 'status', required: false, example: 'completed' })
+  @ApiQuery({ name: 'order', required: false, example: 'desc' })
   @ApiResponse({ status: 200, description: 'Lấy danh sách trận đấu thành công' })
   getMatchHistory(
     @Query('page') page?: string,
     @Query('limit') limit?: string,
+    @Query('search') search?: string,
+    @Query('status') status?: string,
+    @Query('order') order?: 'desc' | 'asc',
   ) {
     return this.adminService.getMatchHistory(
       page ? Number(page) : 1,
       limit ? Number(limit) : 20,
+      search,
+      status,
+      order || 'desc',
     );
   }
 
