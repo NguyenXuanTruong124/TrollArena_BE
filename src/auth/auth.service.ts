@@ -60,7 +60,7 @@ export class AuthService {
 
     if (existingUser) {
       this.logger.warn(`[AUTH-REGISTER] ❌ Thất bại: Username "${normalizedUsername}" đã tồn tại!`);
-      throw new ConflictException('Tên đăng nhập đã được sử dụng');
+      throw new ConflictException('Username is already taken');
     }
 
     // 1.2 Kiểm tra email đã tồn tại trong DB chưa
@@ -70,7 +70,7 @@ export class AuthService {
 
     if (existingEmail) {
       this.logger.warn(`[AUTH-REGISTER] ❌ Thất bại: Email "${normalizedEmail}" đã được sử dụng!`);
-      throw new ConflictException('Email này đã được sử dụng bởi tài khoản khác');
+      throw new ConflictException('This email is already in use by another account');
     }
 
     // 1.3 Mã hóa mật khẩu (salt 10)
@@ -88,7 +88,7 @@ export class AuthService {
     this.logger.log(`[AUTH-REGISTER] 📧 Đã gửi mã OTP đăng ký tới email "${normalizedEmail}". Đang chờ xác thực.`);
 
     return {
-      message: 'Mã xác thực OTP đã được gửi đến email của bạn. Vui lòng nhập mã OTP để hoàn tất đăng ký tài khoản (hiệu lực trong 5 phút)',
+      message: 'OTP verification code has been sent to your email. Please enter the OTP to complete registration (valid for 5 minutes)',
       email: normalizedEmail,
     };
   }
@@ -124,7 +124,7 @@ export class AuthService {
       });
 
       if (duplicateUser) {
-        throw new ConflictException('Tên đăng nhập hoặc email đã được kích hoạt trước đó');
+        throw new ConflictException('Username or email has already been activated');
       }
 
       const user = await tx.users.create({
@@ -159,7 +159,7 @@ export class AuthService {
     );
 
     return {
-      message: 'Xác thực OTP và kích hoạt tài khoản thành công!',
+      message: 'OTP verified and account activated successfully!',
       user: {
         id: newUser.id,
         username: newUser.username,
@@ -187,7 +187,7 @@ export class AuthService {
       });
 
       if (userInDb) {
-        throw new BadRequestException('Email này đã được đăng ký và kích hoạt tài khoản thành công. Vui lòng đăng nhập');
+        throw new BadRequestException('This email is already registered and activated. Please log in');
       }
 
       return this.otpService.resendOtp(normalizedEmail, 'register');
@@ -199,11 +199,11 @@ export class AuthService {
 
       if (!user) {
         this.logger.warn(`[AUTH-RESEND-OTP] ❌ Không tìm thấy user với email: ${normalizedEmail}`);
-        throw new NotFoundException('Không tìm thấy tài khoản nào liên kết với địa chỉ email này');
+        throw new NotFoundException('No account found associated with this email address');
       }
 
       if (user.status && user.status.toLowerCase() === 'inactive') {
-        throw new BadRequestException('Tài khoản này đang bị vô hiệu hóa, không thể khôi phục mật khẩu');
+        throw new BadRequestException('This account is currently deactivated, cannot reset password');
       }
 
       return this.otpService.resendOtp(
@@ -227,18 +227,18 @@ export class AuthService {
 
     if (!user) {
       this.logger.warn(`[AUTH-FORGOT-PW] ❌ Không tìm thấy tài khoản liên kết với email: "${normalizedEmail}"`);
-      throw new NotFoundException('Không tìm thấy tài khoản nào liên kết với địa chỉ email này');
+      throw new NotFoundException('No account found associated with this email address');
     }
 
     if (user.status && user.status.toLowerCase() === 'inactive') {
       this.logger.warn(`[AUTH-FORGOT-PW] 🚫 Tài khoản "${user.username}" đang bị khóa`);
-      throw new BadRequestException('Tài khoản này đang bị vô hiệu hóa, không thể đặt lại mật khẩu');
+      throw new BadRequestException('This account is currently deactivated, cannot reset password');
     }
 
     await this.otpService.savePasswordResetOtp(normalizedEmail, user.display_name || user.username);
 
     return {
-      message: 'Mã xác thực OTP đã được gửi đến email của bạn. Vui lòng kiểm tra email để đặt lại mật khẩu',
+      message: 'OTP verification code has been sent to your email. Please check your email to reset password',
       email: normalizedEmail,
     };
   }
@@ -259,7 +259,7 @@ export class AuthService {
     });
 
     if (!user) {
-      throw new NotFoundException('Không tìm thấy tài khoản người dùng');
+      throw new NotFoundException('User account not found');
     }
 
     // 5.3 Mã hóa mật khẩu mới
@@ -282,7 +282,7 @@ export class AuthService {
     this.logger.log(`[AUTH-RESET-PW] ✅ Đặt lại mật khẩu thành công cho User "${user.username}" (${user.email})`);
 
     return {
-      message: 'Đặt lại mật khẩu thành công. Vui lòng sử dụng mật khẩu mới để đăng nhập',
+      message: 'Password reset successfully. Please log in with your new password',
     };
   }
 
@@ -332,19 +332,19 @@ export class AuthService {
 
     if (!user) {
       this.logger.warn(`[AUTH-LOGIN] ❌ Đăng nhập thất bại: Username "${dto.username}" không tồn tại`);
-      throw new UnauthorizedException('Tên đăng nhập hoặc mật khẩu không chính xác');
+      throw new UnauthorizedException('Incorrect username or password');
     }
 
     if (user.status && user.status.toLowerCase() === 'inactive') {
       this.logger.warn(`[AUTH-LOGIN] 🚫 Tài khoản "${dto.username}" đang bị vô hiệu hóa (InActive)`);
-      throw new UnauthorizedException('Tài khoản của bạn đã bị vô hiệu hóa (InActive)');
+      throw new UnauthorizedException('Your account has been deactivated (InActive)');
     }
 
     // So sánh mật khẩu
     const isPasswordValid = await bcrypt.compare(dto.password, user.password_hash);
     if (!isPasswordValid) {
       this.logger.warn(`[AUTH-LOGIN] ❌ Đăng nhập thất bại: Mật khẩu sai cho username "${dto.username}"`);
-      throw new UnauthorizedException('Tên đăng nhập hoặc mật khẩu không chính xác');
+      throw new UnauthorizedException('Incorrect username or password');
     }
 
     // Sinh token mới
@@ -359,7 +359,7 @@ export class AuthService {
     );
 
     return {
-      message: 'Đăng nhập thành công',
+      message: 'Login successful',
       user: {
         id: user.id,
         username: user.username,
@@ -399,7 +399,7 @@ export class AuthService {
       });
     } catch (error) {
       this.logger.warn(`[AUTH-REFRESH] ❌ Token không hợp lệ hoặc đã hết hạn`);
-      throw new UnauthorizedException('Refresh Token không hợp lệ hoặc đã hết hạn');
+      throw new UnauthorizedException('Invalid or expired Refresh Token');
     }
 
     const user = await this.prisma.users.findUnique({
@@ -408,17 +408,17 @@ export class AuthService {
 
     if (!user || (user.status && user.status.toLowerCase() === 'inactive')) {
       this.logger.warn(`[AUTH-REFRESH] ❌ User không tồn tại hoặc đã bị vô hiệu hóa (InActive): ID ${payload.sub}`);
-      throw new UnauthorizedException('Tài khoản của bạn đã bị vô hiệu hóa (InActive)');
+      throw new UnauthorizedException('Your account has been deactivated (InActive)');
     }
 
     if (user.refresh_token !== dto.refreshToken) {
       this.logger.warn(`[AUTH-REFRESH] ❌ Refresh Token không khớp trong DB của user: ${user.username}`);
-      throw new UnauthorizedException('Refresh Token đã bị thu hồi hoặc đã được sử dụng');
+      throw new UnauthorizedException('Refresh Token has been revoked or already used');
     }
 
     if (user.refresh_token_expires_at && user.refresh_token_expires_at < new Date()) {
       this.logger.warn(`[AUTH-REFRESH] ❌ Refresh Token trong DB đã quá hạn`);
-      throw new UnauthorizedException('Refresh Token đã hết hạn');
+      throw new UnauthorizedException('Refresh Token has expired');
     }
 
     // Cấp cặp token mới
@@ -428,7 +428,7 @@ export class AuthService {
     this.logger.log(`[AUTH-REFRESH] ✅ Làm mới Token thành công cho User: "${user.username}"`);
 
     return {
-      message: 'Làm mới token thành công',
+      message: 'Token refreshed successfully',
       ...tokens,
     };
   }
@@ -450,7 +450,7 @@ export class AuthService {
     this.logger.log(`[AUTH-LOGOUT] ✅ Đã thu hồi Refresh Token và đăng xuất thành công cho User ID: ${userId}`);
 
     return {
-      message: 'Đăng xuất thành công',
+      message: 'Logout successful',
     };
   }
 
@@ -466,26 +466,26 @@ export class AuthService {
 
     if (!user) {
       this.logger.warn(`[AUTH-PASSWORD] ❌ User ID ${userId} không tồn tại`);
-      throw new UnauthorizedException('Người dùng không tồn tại');
+      throw new UnauthorizedException('User not found');
     }
 
     if (dto.newPassword !== dto.confirmNewPassword) {
       this.logger.warn(
         `[AUTH-PASSWORD] ❌ Mật khẩu mới và xác nhận mật khẩu không khớp cho User: "${user.username}"`,
       );
-      throw new BadRequestException('Mật khẩu mới và xác nhận mật khẩu không khớp');
+      throw new BadRequestException('New password and confirmation do not match');
     }
 
     const isOldPasswordValid = await bcrypt.compare(dto.oldPassword, user.password_hash);
     if (!isOldPasswordValid) {
       this.logger.warn(`[AUTH-PASSWORD] ❌ Mật khẩu cũ không chính xác cho User: "${user.username}"`);
-      throw new BadRequestException('Mật khẩu cũ không chính xác');
+      throw new BadRequestException('Incorrect old password');
     }
 
     const isSamePassword = await bcrypt.compare(dto.newPassword, user.password_hash);
     if (isSamePassword) {
       this.logger.warn(`[AUTH-PASSWORD] ❌ Mật khẩu mới trùng mật khẩu cũ`);
-      throw new BadRequestException('Mật khẩu mới không được trùng với mật khẩu hiện tại');
+      throw new BadRequestException('New password cannot be identical to current password');
     }
 
     const newPasswordHash = await bcrypt.hash(dto.newPassword, 10);
@@ -503,7 +503,7 @@ export class AuthService {
     this.logger.log(`[AUTH-PASSWORD] ✅ Đổi mật khẩu thành công cho User: "${user.username}"! Đã thu hồi refresh token`);
 
     return {
-      message: 'Đổi mật khẩu thành công, vui lòng đăng nhập lại trên các thiết bị khác',
+      message: 'Password changed successfully, please log in again on other devices',
     };
   }
 
@@ -520,11 +520,11 @@ export class AuthService {
     });
 
     if (!user) {
-      throw new NotFoundException('Không tìm thấy tài khoản người dùng');
+      throw new NotFoundException('User account not found');
     }
 
     if (user.status && user.status.toLowerCase() === 'inactive') {
-      throw new UnauthorizedException('Tài khoản đã bị vô hiệu hóa');
+      throw new UnauthorizedException('Account has been deactivated');
     }
 
     const ticket = crypto.randomUUID();
@@ -555,13 +555,13 @@ export class AuthService {
     const ticketData = this.ssoTickets.get(ticket);
     if (!ticketData) {
       this.logger.warn(`[AUTH-SSO] ❌ Ticket không hợp lệ hoặc không tồn tại`);
-      throw new UnauthorizedException('Mã vé SSO không hợp lệ hoặc đã được sử dụng');
+      throw new UnauthorizedException('Invalid or already used SSO ticket');
     }
 
     if (Date.now() > ticketData.expiresAt) {
       this.ssoTickets.delete(ticket);
       this.logger.warn(`[AUTH-SSO] ❌ Ticket đã hết hạn`);
-      throw new UnauthorizedException('Mã vé SSO đã hết hạn (chỉ có hiệu lực trong 60 giây)');
+      throw new UnauthorizedException('SSO ticket has expired (valid for 60 seconds only)');
     }
 
     // Xóa ticket ngay lập tức (Single Use)
@@ -573,11 +573,11 @@ export class AuthService {
     });
 
     if (!user) {
-      throw new NotFoundException('Không tìm thấy tài khoản người dùng');
+      throw new NotFoundException('User account not found');
     }
 
     if (user.status && user.status.toLowerCase() === 'inactive') {
-      throw new UnauthorizedException('Tài khoản đã bị vô hiệu hóa');
+      throw new UnauthorizedException('Account has been deactivated');
     }
 
     // Sinh token mới (hạn 30 phút theo yêu cầu)
@@ -591,7 +591,7 @@ export class AuthService {
     const equippedSkin = await this.getUserEquippedSkin(user.id);
 
     return {
-      message: 'Đăng nhập SSO thành công',
+      message: 'SSO login successful',
       user: {
         id: user.id,
         username: user.username,

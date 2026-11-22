@@ -98,7 +98,7 @@ export class AdminService {
 
     if (!user) {
       this.logger.warn(`[ADMIN-USER-DETAIL] ❌ Không tìm thấy user ID: ${userId}`);
-      throw new NotFoundException('Không tìm thấy người chơi');
+      throw new NotFoundException('Player not found');
     }
 
     this.logger.log(`[ADMIN-USER-DETAIL] ✅ Tìm thấy user: "${user.username}"`);
@@ -139,7 +139,7 @@ export class AdminService {
 
     if (!user) {
       this.logger.warn(`[ADMIN-USER-STATUS] ❌ Không tìm thấy user ID: ${userId}`);
-      throw new NotFoundException('Không tìm thấy người chơi');
+      throw new NotFoundException('Player not found');
     }
 
     // Chuẩn hóa trạng thái thành 'Active' hoặc 'InActive'
@@ -172,7 +172,7 @@ export class AdminService {
     );
 
     return {
-      message: `Cập nhật trạng thái người chơi thành "${dto.status}" thành công`,
+      message: `User status successfully updated to "${dto.status}"`,
       user: updated,
     };
   }
@@ -191,7 +191,7 @@ export class AdminService {
 
     if (existing) {
       this.logger.warn(`[ADMIN-CATEGORY] ❌ Trùng tên: Danh mục "${cleanName}" đã tồn tại!`);
-      throw new ConflictException(`Danh mục với tên "${cleanName}" đã tồn tại`);
+      throw new ConflictException(`Category with name "${cleanName}" already exists`);
     }
 
     const category = await this.prisma.categories.create({
@@ -216,7 +216,7 @@ export class AdminService {
 
     if (!existing) {
       this.logger.warn(`[ADMIN-CATEGORY] ❌ Không tìm thấy danh mục ID: ${categoryId}`);
-      throw new NotFoundException('Không tìm thấy danh mục');
+      throw new NotFoundException('Category not found');
     }
 
     let cleanName: string | undefined;
@@ -232,7 +232,7 @@ export class AdminService {
 
       if (duplicate) {
         this.logger.warn(`[ADMIN-CATEGORY] ❌ Trùng tên: Danh mục "${cleanName}" đã được sử dụng!`);
-        throw new ConflictException(`Tên danh mục "${cleanName}" đã được sử dụng`);
+        throw new ConflictException(`Category name "${cleanName}" is already in use`);
       }
     }
 
@@ -265,7 +265,7 @@ export class AdminService {
 
     if (existing) {
       this.logger.warn(`[ADMIN-ITEM] ❌ Trùng tên: Vật phẩm "${cleanName}" đã tồn tại trong Shop!`);
-      throw new ConflictException(`Vật phẩm với tên "${cleanName}" đã tồn tại trong Shop`);
+      throw new ConflictException(`Item with name "${cleanName}" already exists in Shop`);
     }
 
     if (dto.categoryId) {
@@ -274,7 +274,7 @@ export class AdminService {
       });
       if (!cat) {
         this.logger.warn(`[ADMIN-ITEM] ❌ Không tìm thấy categoryId: "${dto.categoryId}"`);
-        throw new NotFoundException(`Không tìm thấy categoryId (Danh mục không tồn tại)`);
+        throw new NotFoundException(`Category not found`);
       }
     }
 
@@ -302,7 +302,7 @@ export class AdminService {
 
     if (!existing) {
       this.logger.warn(`[ADMIN-ITEM] ❌ Không tìm thấy vật phẩm ID: ${itemId}`);
-      throw new NotFoundException('Không tìm thấy vật phẩm');
+      throw new NotFoundException('Item not found');
     }
 
     let cleanName: string | undefined;
@@ -318,7 +318,7 @@ export class AdminService {
 
       if (duplicate) {
         this.logger.warn(`[ADMIN-ITEM] ❌ Trùng tên: Vật phẩm "${cleanName}" đã được sử dụng!`);
-        throw new ConflictException(`Tên vật phẩm "${cleanName}" đã được sử dụng`);
+        throw new ConflictException(`Item name "${cleanName}" is already in use`);
       }
     }
 
@@ -328,7 +328,7 @@ export class AdminService {
       });
       if (!cat) {
         this.logger.warn(`[ADMIN-ITEM] ❌ Không tìm thấy categoryId: "${dto.categoryId}"`);
-        throw new NotFoundException(`Không tìm thấy categoryId (Danh mục không tồn tại)`);
+        throw new NotFoundException(`Category not found`);
       }
     }
 
@@ -357,7 +357,7 @@ export class AdminService {
 
     if (!existing) {
       this.logger.warn(`[ADMIN-ITEM] ❌ Không tìm thấy vật phẩm ID: ${itemId}`);
-      throw new NotFoundException('Không tìm thấy vật phẩm');
+      throw new NotFoundException('Item not found');
     }
 
     const updated = await this.prisma.items.update({
@@ -368,7 +368,7 @@ export class AdminService {
     this.logger.log(`[ADMIN-ITEM] ✅ Đã vô hiệu hóa bán vật phẩm: "${updated.name}"`);
 
     return {
-      message: `Đã vô hiệu hóa vật phẩm "${updated.name}" thành công`,
+      message: `Item "${updated.name}" disabled successfully`,
       item: updated,
     };
   }
@@ -771,7 +771,7 @@ export class AdminService {
       where: { id },
     });
     if (!existing) {
-      throw new NotFoundException(`Không tìm thấy gói nạp ID: ${id}`);
+      throw new NotFoundException(`Gem package with ID ${id} not found`);
     }
 
     const data: any = { updated_at: new Date() };
@@ -795,14 +795,14 @@ export class AdminService {
       where: { id },
     });
     if (!existing) {
-      throw new NotFoundException(`Không tìm thấy gói nạp ID: ${id}`);
+      throw new NotFoundException(`Gem package with ID ${id} not found`);
     }
 
     await model.delete({
       where: { id },
     });
 
-    return { message: 'Đã xóa gói nạp thành công', id };
+    return { message: 'Gem package deleted successfully', id };
   }
 
   async toggleGemPackageStatus(id: string) {
@@ -813,7 +813,7 @@ export class AdminService {
       where: { id },
     });
     if (!existing) {
-      throw new NotFoundException(`Không tìm thấy gói nạp ID: ${id}`);
+      throw new NotFoundException(`Gem package with ID ${id} not found`);
     }
 
     const updated = await model.update({
@@ -825,7 +825,7 @@ export class AdminService {
     });
 
     return {
-      message: `Đã ${updated.is_active ? 'kích hoạt' : 'ẩn'} gói nạp thành công`,
+      message: `Gem package successfully ${updated.is_active ? 'activated' : 'hidden'}`,
       package: updated,
     };
   }

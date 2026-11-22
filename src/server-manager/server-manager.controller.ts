@@ -31,7 +31,7 @@ import {
 } from './dto/room-response.dto';
 
 // =========================================================================
-// 1. Controller Quản lý tạo và tra cứu Phòng Game (Rooms API)
+// 1. Controller for Room Management & Inquiry (Rooms API)
 // =========================================================================
 @ApiTags('Room Server Manager')
 @Controller('rooms')
@@ -47,13 +47,13 @@ export class RoomsController {
   @Post()
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({
-    summary: 'Tạo phòng mới và khởi động tiến trình Game Server (Create Room & Launch Server)',
+    summary: 'Create Room & Launch Server process',
     description:
-      'Tự động cấp phát Port trong dải 7777-7877 và khởi chạy tiến trình Unity Dedicated Server ngầm.',
+      'Allocates port in range 7777-7877 and launches Unity Dedicated Server background process.',
   })
-  @ApiResponse({ status: 201, description: 'Tạo phòng thành công', type: RoomResponseDto })
-  @ApiResponse({ status: 500, description: 'Lỗi khi khởi chạy file Unity Dedicated Server' })
-  @ApiResponse({ status: 503, description: 'Không còn cổng mạng (Port) khả dụng' })
+  @ApiResponse({ status: 201, description: 'Room created successfully', type: RoomResponseDto })
+  @ApiResponse({ status: 500, description: 'Failed to launch Unity Dedicated Server executable' })
+  @ApiResponse({ status: 503, description: 'No available server ports' })
   async createRoom(): Promise<RoomResponseDto> {
     const room = this.roomRegistry.createRoom();
 
@@ -74,10 +74,10 @@ export class RoomsController {
 
   // 1.2 GET /api/rooms/:roomId - Tra cứu thông tin phòng
   @Get(':roomId')
-  @ApiOperation({ summary: 'Lấy thông tin chi tiết của phòng theo mã Room ID' })
-  @ApiParam({ name: 'roomId', description: 'Mã phòng (6 ký tự Hex, vd: A1B2C3)', example: 'A1B2C3' })
-  @ApiResponse({ status: 200, description: 'Lấy thông tin phòng thành công', type: RoomResponseDto })
-  @ApiResponse({ status: 404, description: 'Không tìm thấy phòng' })
+  @ApiOperation({ summary: 'Get room details by Room ID' })
+  @ApiParam({ name: 'roomId', description: 'Room ID (6 Hex characters, e.g. A1B2C3)', example: 'A1B2C3' })
+  @ApiResponse({ status: 200, description: 'Get room details successfully', type: RoomResponseDto })
+  @ApiResponse({ status: 404, description: 'Room not found' })
   getRoom(@Param('roomId') roomId: string): RoomResponseDto {
     const room = this.roomRegistry.getRoom(roomId);
     if (!room) {
@@ -88,18 +88,18 @@ export class RoomsController {
 
   // 1.3 GET /api/rooms - Danh sách tất cả các phòng đang có
   @Get()
-  @ApiOperation({ summary: 'Lấy danh sách tất cả các phòng đang hoạt động' })
-  @ApiResponse({ status: 200, description: 'Danh sách phòng', type: [RoomResponseDto] })
+  @ApiOperation({ summary: 'Get all active rooms' })
+  @ApiResponse({ status: 200, description: 'Room list', type: [RoomResponseDto] })
   getAllRooms(): RoomResponseDto[] {
     return this.roomRegistry.getAllRooms();
   }
 
   // 1.4 GET /api/rooms/:roomId/server-status - Trạng thái tiến trình của server phòng
   @Get(':roomId/server-status')
-  @ApiOperation({ summary: 'Kiểm tra trạng thái tiến trình Unity Server của phòng' })
-  @ApiParam({ name: 'roomId', description: 'Mã phòng', example: 'A1B2C3' })
-  @ApiResponse({ status: 200, description: 'Trạng thái tiến trình', type: ServerStatusResponseDto })
-  @ApiResponse({ status: 404, description: 'Không tìm thấy phòng' })
+  @ApiOperation({ summary: 'Check Unity Server process status of room' })
+  @ApiParam({ name: 'roomId', description: 'Room ID', example: 'A1B2C3' })
+  @ApiResponse({ status: 200, description: 'Server process status', type: ServerStatusResponseDto })
+  @ApiResponse({ status: 404, description: 'Room not found' })
   getServerStatus(@Param('roomId') roomId: string): ServerStatusResponseDto {
     const room = this.roomRegistry.getRoom(roomId);
     if (!room) {
@@ -134,14 +134,14 @@ export class InternalRoomsController {
   @Post(':roomId/cleanup')
   @HttpCode(HttpStatus.ACCEPTED)
   @ApiOperation({
-    summary: 'Yêu cầu dọn dẹp phòng và tắt tiến trình Unity Server (Internal Cleanup)',
+    summary: 'Request room cleanup and stop Unity Server process (Internal Cleanup)',
     description:
-      'Chỉ dành cho Unity Server hoặc hệ thống nội bộ gọi khi kết thúc trận. Yêu cầu header X-Cleanup-Token.',
+      'Internal endpoint called by Unity Server when match ends. Requires X-Cleanup-Token header.',
   })
-  @ApiParam({ name: 'roomId', description: 'Mã phòng cần dọn dẹp', example: 'A1B2C3' })
-    @ApiResponse({ status: 202, description: 'Đã lên lịch dọn dẹp (sau 3 giây)', type: CleanupResponseDto })
-  @ApiResponse({ status: 401, description: 'Token dọn dẹp không hợp lệ' })
-  @ApiResponse({ status: 404, description: 'Không tìm thấy phòng' })
+  @ApiParam({ name: 'roomId', description: 'Room ID to cleanup', example: 'A1B2C3' })
+  @ApiResponse({ status: 202, description: 'Cleanup scheduled (in 3 seconds)', type: CleanupResponseDto })
+  @ApiResponse({ status: 401, description: 'Invalid cleanup token' })
+  @ApiResponse({ status: 404, description: 'Room not found' })
   cleanupRoom(
     @Param('roomId') roomId: string,
     @Headers('x-cleanup-token') cleanupTokenHeader?: string,
@@ -160,13 +160,13 @@ export class InternalRoomsController {
     const expectedBytes = Buffer.from(expectedToken, 'utf8');
     const providedBytes = Buffer.from(providedToken, 'utf8');
 
-    // So sánh chuỗi constant-time chống tấn công Timing Attack
+    // Constant-time compare
     if (
       expectedBytes.length !== providedBytes.length ||
       !crypto.timingSafeEqual(expectedBytes, providedBytes)
     ) {
       this.logger.warn(`[CLEANUP] 🚫 Token dọn dẹp không hợp lệ cho Room [${roomId}]`);
-      throw new UnauthorizedException('Token dọn dẹp không chính xác');
+      throw new UnauthorizedException('Incorrect cleanup token');
     }
 
     const room = this.roomRegistry.getRoom(roomId);
@@ -174,8 +174,7 @@ export class InternalRoomsController {
       throw new NotFoundException({ error: 'Room not found.' });
     }
 
-    // Đợi 3 giây để Unity Server có thời gian hoàn tất các RPC thông báo cho Client
-    // Sau đó tắt tiến trình và thu hồi port
+    // Wait 3s then stop
     setTimeout(async () => {
       this.logger.log(`[CLEANUP] ⏳ Bắt đầu thực hiện dọn dẹp Room [${room.roomId}] sau 3 giây...`);
       const stopped = await this.serverProcessManager.stopServer(room.roomId);
@@ -198,8 +197,8 @@ export class InternalRoomsController {
 @Controller('health')
 export class HealthController {
   @Get()
-  @ApiOperation({ summary: 'Kiểm tra trạng thái máy chủ (Health Check)' })
-  @ApiResponse({ status: 200, description: 'Máy chủ hoạt động bình thường', type: HealthResponseDto })
+  @ApiOperation({ summary: 'System Health Check' })
+  @ApiResponse({ status: 200, description: 'Server operational', type: HealthResponseDto })
   checkHealth(): HealthResponseDto {
     return {
       status: 'healthy',

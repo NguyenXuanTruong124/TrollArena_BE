@@ -11,112 +11,112 @@ import {
 export class CreateGameServerDto {
   @ApiPropertyOptional({
     example: '192.168.1.100',
-    description: 'Địa chỉ IP hoặc tên miền của máy chủ game (camelCase)',
+    description: 'Game server IP address or domain (camelCase)',
   })
-  @IsString({ message: 'ipAddress phải là chuỗi ký tự' })
+  @IsString({ message: 'ipAddress must be a string' })
   @IsOptional()
   ipAddress?: string;
 
   @ApiPropertyOptional({
     example: '192.168.1.100',
-    description: 'Địa chỉ IP hoặc tên miền của máy chủ game (snake_case)',
+    description: 'Game server IP address or domain (snake_case)',
   })
-  @IsString({ message: 'ip_address phải là chuỗi ký tự' })
+  @IsString({ message: 'ip_address must be a string' })
   @IsOptional()
   ip_address?: string;
 
   @ApiProperty({
     example: 7777,
-    description: 'Cổng kết nối UDP/TCP của máy chủ game',
+    description: 'Game server UDP/TCP port',
   })
-  @IsInt({ message: 'port phải là số nguyên' })
-  @Min(1, { message: 'port tối thiểu là 1' })
-  @Max(65535, { message: 'port tối đa là 65535' })
+  @IsInt({ message: 'port must be an integer' })
+  @Min(1, { message: 'port must be at least 1' })
+  @Max(65535, { message: 'port must not exceed 65535' })
   port: number;
 
   @ApiPropertyOptional({
     example: 'asia',
-    description: 'Khu vực đặt máy chủ (asia, eu, us...)',
+    description: 'Server region (asia, eu, us...)',
     default: 'asia',
   })
-  @IsString({ message: 'region phải là chuỗi ký tự' })
+  @IsString({ message: 'region must be a string' })
   @IsOptional()
   region?: string;
 
   @ApiPropertyOptional({
     example: '1.0.0',
-    description: 'Phiên bản server build tương thích (camelCase)',
+    description: 'Compatible server build version (camelCase)',
   })
-  @IsString({ message: 'serverVersion phải là chuỗi ký tự' })
+  @IsString({ message: 'serverVersion must be a string' })
   @IsOptional()
   serverVersion?: string;
 
   @ApiPropertyOptional({
     example: '1.0.0',
-    description: 'Phiên bản server build tương thích (snake_case)',
+    description: 'Compatible server build version (snake_case)',
   })
-  @IsString({ message: 'server_version phải là chuỗi ký tự' })
+  @IsString({ message: 'server_version must be a string' })
   @IsOptional()
   server_version?: string;
 
   @ApiPropertyOptional({
     example: 'online',
-    description: 'Trạng thái hoạt động của máy chủ',
+    description: 'Server status',
     default: 'online',
     enum: ['online', 'offline', 'maintenance', 'busy'],
   })
-  @IsString({ message: 'status phải là chuỗi ký tự' })
+  @IsString({ message: 'status must be a string' })
   @IsIn(['online', 'offline', 'maintenance', 'busy'], {
-    message: 'status chỉ có thể là: online, offline, maintenance, busy',
+    message: 'status must be: online, offline, maintenance, busy',
   })
   @IsOptional()
   status?: string;
 
   @ApiPropertyOptional({
     example: 4,
-    description: 'Số người chơi tối đa có thể chứa trên máy chủ này (camelCase)',
+    description: 'Maximum player capacity on this server (camelCase)',
     default: 4,
   })
-  @IsInt({ message: 'maxPlayers phải là số nguyên' })
-  @Min(1, { message: 'maxPlayers tối thiểu là 1' })
-  @Max(100, { message: 'maxPlayers tối đa là 100' })
+  @IsInt({ message: 'maxPlayers must be an integer' })
+  @Min(1, { message: 'maxPlayers must be at least 1' })
+  @Max(100, { message: 'maxPlayers must not exceed 100' })
   @IsOptional()
   maxPlayers?: number;
 
   @ApiPropertyOptional({
     example: 4,
-    description: 'Số người chơi tối đa có thể chứa trên máy chủ này (snake_case)',
+    description: 'Maximum player capacity on this server (snake_case)',
     default: 4,
   })
-  @IsInt({ message: 'max_players phải là số nguyên' })
-  @Min(1, { message: 'max_players tối thiểu là 1' })
-  @Max(100, { message: 'max_players tối đa là 100' })
+  @IsInt({ message: 'max_players must be an integer' })
+  @Min(1, { message: 'max_players must be at least 1' })
+  @Max(100, { message: 'max_players must not exceed 100' })
   @IsOptional()
   max_players?: number;
 
   @ApiPropertyOptional({
     example: 0,
-    description: 'Số lượng người chơi hiện tại đang kết nối (camelCase)',
+    description: 'Current connected players count (camelCase)',
   })
-  @IsInt({ message: 'currentPlayers phải là số nguyên' })
-  @Min(0, { message: 'currentPlayers không thể âm' })
+  @IsInt({ message: 'currentPlayers must be an integer' })
+  @Min(0, { message: 'currentPlayers cannot be negative' })
   @IsOptional()
   currentPlayers?: number;
 
   @ApiPropertyOptional({
     example: 0,
-    description: 'Số lượng người chơi hiện tại đang kết nối (snake_case)',
+    description: 'Current connected players count (snake_case)',
   })
-  @IsInt({ message: 'current_players phải là số nguyên' })
-  @Min(0, { message: 'current_players không thể âm' })
+  @IsInt({ message: 'current_players must be an integer' })
+  @Min(0, { message: 'current_players cannot be negative' })
   @IsOptional()
   current_players?: number;
 
-  @ApiPropertyOptional({ description: 'ID máy chủ nếu có gửi kèm', required: false })
+  @ApiPropertyOptional({ description: 'Server ID if provided', required: false })
   @IsOptional()
   id?: string;
 
-  @ApiPropertyOptional({ description: 'Thời gian heartbeat cuối', required: false })
+  @ApiPropertyOptional({ description: 'Timestamp of last heartbeat', required: false })
   @IsOptional()
   last_heartbeat?: any;
 }

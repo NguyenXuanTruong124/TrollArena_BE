@@ -5,11 +5,11 @@ import { CreateGameServerDto } from './create-game-server.dto';
 export class UpdateGameServerDto extends PartialType(CreateGameServerDto) {
   @ApiProperty({
     example: 2,
-    description: 'Số lượng người chơi hiện tại đang kết nối trên server',
+    description: 'Current connected players count on server',
     required: false,
   })
-  @IsInt({ message: 'currentPlayers phải là số nguyên' })
-  @Min(0, { message: 'currentPlayers không thể âm' })
+  @IsInt({ message: 'currentPlayers must be an integer' })
+  @Min(0, { message: 'currentPlayers cannot be negative' })
   @IsOptional()
   currentPlayers?: number;
 }

@@ -30,7 +30,7 @@ export class PaymentsService implements OnModuleInit {
 
     if (!clientId || !apiKey || !checksumKey) {
       this.logger.error('❌ Thiếu cấu hình biến môi trường PAYOS trong .env!');
-      throw new InternalServerErrorException('Cấu hình PayOS chưa đầy đủ');
+      throw new InternalServerErrorException('PayOS configuration is incomplete');
     }
 
     this.payOS = new PayOS({
@@ -140,11 +140,11 @@ export class PaymentsService implements OnModuleInit {
 
     if (!user) {
       this.logger.warn(`[PAYMENT-CREATE] ❌ Không tìm thấy User ID: ${userId}`);
-      throw new NotFoundException('Không tìm thấy người chơi');
+      throw new NotFoundException('Player not found');
     }
 
     if (!dto.packageId) {
-      throw new BadRequestException('Vui lòng chọn gói nạp (packageId)');
+      throw new BadRequestException('Please select a top-up package (packageId)');
     }
 
     let selectedPackage: any = null;
@@ -165,7 +165,7 @@ export class PaymentsService implements OnModuleInit {
     }
 
     if (!selectedPackage) {
-      throw new BadRequestException(`Gói nạp "${dto.packageId}" không hợp lệ hoặc đã bị khóa`);
+      throw new BadRequestException(`Top-up package "${dto.packageId}" is invalid or inactive`);
     }
 
     const finalAmount = selectedPackage.amountVnd;
@@ -258,7 +258,7 @@ export class PaymentsService implements OnModuleInit {
         where: { id: payment.id },
         data: { status: 'failed' },
       });
-      throw new BadRequestException(`Không thể khởi tạo thanh toán với PayOS: ${error?.message || 'Lỗi không xác định'}`);
+      throw new BadRequestException(`Unable to initialize payment with PayOS: ${error?.message || 'Unknown error'}`);
     }
   }
 
@@ -321,7 +321,7 @@ export class PaymentsService implements OnModuleInit {
           try {
             await this.payOS.paymentRequests.cancel(
               Number(payment.gateway_transaction_id),
-              'Đơn nạp tiền đã hết hạn (15 phút)',
+              'Top-up order expired (15 minutes)',
             );
           } catch (_) {}
 
@@ -349,7 +349,7 @@ export class PaymentsService implements OnModuleInit {
       return verifiedData;
     } catch (error: any) {
       this.logger.error(`[PAYMENT-VERIFY] ❌ Chữ ký Webhook không hợp lệ: ${error?.message || error}`);
-      throw new BadRequestException('Chữ ký Webhook PayOS không hợp lệ');
+      throw new BadRequestException('Invalid PayOS webhook signature');
     }
   }
 
@@ -371,7 +371,7 @@ export class PaymentsService implements OnModuleInit {
 
     if (!payment) {
       this.logger.warn(`[PAYMENT-ADD-GEM] ❌ Không tìm thấy bản ghi nạp tiền với OrderCode: ${orderCodeStr}`);
-      throw new NotFoundException(`Không tìm thấy đơn nạp với mã ${orderCodeStr}`);
+      throw new NotFoundException(`Top-up order not found for code ${orderCodeStr}`);
     }
 
     if (payment.status === 'completed') {
@@ -443,7 +443,7 @@ export class PaymentsService implements OnModuleInit {
       const result = await this.addPurchasedGem(verifiedData.orderCode, verifiedData);
       return {
         success: true,
-        message: 'Xử lý thanh toán và cộng Gems thành công',
+        message: 'Payment processed and Gems credited successfully',
         data: result,
       };
     } else {
@@ -455,7 +455,7 @@ export class PaymentsService implements OnModuleInit {
         where: { gateway_transaction_id: String(verifiedData.orderCode) },
         data: { status: 'failed', updated_at: new Date() },
       });
-      return { success: false, message: 'Giao dịch không thành công' };
+      return { success: false, message: 'Transaction failed' };
     }
   }
 
@@ -484,7 +484,7 @@ export class PaymentsService implements OnModuleInit {
     });
 
     if (!payment) {
-      throw new NotFoundException('Không tìm thấy giao dịch nạp tiền');
+      throw new NotFoundException('Top-up transaction not found');
     }
 
     // Nếu đơn hàng vẫn ở trạng thái pending, chủ động gọi PayOS để đồng bộ
@@ -581,16 +581,16 @@ export class PaymentsService implements OnModuleInit {
     });
 
     if (!payment) {
-      throw new NotFoundException('Không tìm thấy đơn nạp tiền');
+      throw new NotFoundException('Top-up order not found');
     }
 
     if (payment.status === 'completed') {
-      throw new BadRequestException('Đơn nạp đã thanh toán thành công, không thể hủy');
+      throw new BadRequestException('Top-up order has already been paid successfully, cannot cancel');
     }
 
     if (payment.status === 'cancelled') {
       return {
-        message: 'Đơn nạp này đã được hủy trước đó',
+        message: 'This top-up order was already cancelled',
         transactionId: payment.id,
         orderCode: payment.gateway_transaction_id,
         status: 'cancelled',
@@ -601,7 +601,7 @@ export class PaymentsService implements OnModuleInit {
       try {
         await this.payOS.paymentRequests.cancel(
           Number(payment.gateway_transaction_id),
-          'Người dùng chủ động hủy đơn nạp',
+          'User cancelled top-up order',
         );
       } catch (err: any) {
         this.logger.warn(`Không thể hủy đơn trên PayOS (có thể đã hết hạn): ${err?.message}`);
@@ -614,7 +614,7 @@ export class PaymentsService implements OnModuleInit {
     });
 
     return {
-      message: 'Hủy đơn nạp tiền thành công',
+      message: 'Top-up order cancelled successfully',
       transactionId: updated.id,
       orderCode: updated.gateway_transaction_id,
       status: 'cancelled',

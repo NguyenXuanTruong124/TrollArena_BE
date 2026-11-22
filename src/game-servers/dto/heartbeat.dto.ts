@@ -5,11 +5,11 @@ import { IsInt, IsOptional, Min } from 'class-validator';
 export class HeartbeatDto {
   @ApiPropertyOptional({
     example: 2,
-    description: 'Số lượng người chơi hiện tại đang kết nối trên server',
+    description: 'Current connected players count on server',
   })
   @IsOptional()
   @Type(() => Number)
-  @IsInt({ message: 'currentPlayers phải là số nguyên' })
-  @Min(0, { message: 'currentPlayers không thể âm' })
+  @IsInt({ message: 'currentPlayers must be an integer' })
+  @Min(0, { message: 'currentPlayers cannot be negative' })
   currentPlayers?: number;
 }

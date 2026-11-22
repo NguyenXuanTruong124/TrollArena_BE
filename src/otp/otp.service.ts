@@ -170,26 +170,26 @@ export class OtpService implements OnModuleInit, OnModuleDestroy {
     const pendingUser = this.pendingUsers.get(normalizedEmail);
 
     if (!pendingUser) {
-      throw new BadRequestException('Không tìm thấy thông tin đăng ký cho email này hoặc phiên đăng ký đã hết hạn (> 1 tiếng). Vui lòng đăng ký lại');
+      throw new BadRequestException('Registration info not found for this email or session expired (> 1 hour). Please register again');
     }
 
     if (!otpData) {
-      throw new BadRequestException('Mã OTP đã hết hạn. Vui lòng nhấn "Gửi lại OTP" để nhận mã mới');
+      throw new BadRequestException('OTP code has expired. Please click "Resend OTP" to receive a new code');
     }
 
     if (new Date() > otpData.expiresAt) {
       this.registerOtps.delete(normalizedEmail);
-      // VẪN GIỮ LẠI pendingUsers trong vòng 1 tiếng để người dùng có thể bấm Resend OTP nhận mã mới
-      throw new BadRequestException('Mã OTP đã hết hạn (chỉ có hiệu lực trong 5 phút). Vui lòng nhấn "Gửi lại OTP"');
+      // Keep pendingUsers for 1 hour so user can resend OTP
+      throw new BadRequestException('OTP code has expired (valid for 5 minutes). Please click "Resend OTP"');
     }
 
     if (otpData.otp !== inputOtp.trim()) {
       otpData.attempts += 1;
       if (otpData.attempts >= 5) {
         this.registerOtps.delete(normalizedEmail);
-        throw new BadRequestException('Bạn đã nhập sai OTP quá 5 lần. Vui lòng nhấn "Gửi lại OTP" để nhận mã mới');
+        throw new BadRequestException('You entered incorrect OTP more than 5 times. Please click "Resend OTP" to receive a new code');
       }
-      throw new BadRequestException(`Mã OTP không chính xác. Bạn còn ${5 - otpData.attempts} lần thử`);
+      throw new BadRequestException(`Incorrect OTP code. You have ${5 - otpData.attempts} attempts remaining`);
     }
 
     // XÓA NGAY LẬP TỨC KHỎI RAM SAU KHI XÁC THỰC THÀNH CÔNG
@@ -222,21 +222,21 @@ export class OtpService implements OnModuleInit, OnModuleDestroy {
     const otpData = this.passwordResetOtps.get(normalizedEmail);
 
     if (!otpData) {
-      throw new BadRequestException('Mã OTP đã hết hạn hoặc chưa được tạo. Vui lòng nhấn "Gửi lại OTP"');
+      throw new BadRequestException('OTP code has expired or has not been requested yet. Please click "Resend OTP"');
     }
 
     if (new Date() > otpData.expiresAt) {
       this.passwordResetOtps.delete(normalizedEmail);
-      throw new BadRequestException('Mã OTP đã hết hạn (chỉ có hiệu lực trong 5 phút). Vui lòng nhấn "Gửi lại OTP"');
+      throw new BadRequestException('OTP code has expired (valid for 5 minutes). Please click "Resend OTP"');
     }
 
     if (otpData.otp !== inputOtp.trim()) {
       otpData.attempts += 1;
       if (otpData.attempts >= 5) {
         this.passwordResetOtps.delete(normalizedEmail);
-        throw new BadRequestException('Bạn đã nhập sai OTP quá 5 lần. Vui lòng nhấn "Gửi lại OTP" để nhận mã mới');
+        throw new BadRequestException('You entered incorrect OTP more than 5 times. Please click "Resend OTP" to receive a new code');
       }
-      throw new BadRequestException(`Mã OTP không chính xác. Bạn còn ${5 - otpData.attempts} lần thử`);
+      throw new BadRequestException(`Incorrect OTP code. You have ${5 - otpData.attempts} attempts remaining`);
     }
 
     return true;
@@ -260,7 +260,7 @@ export class OtpService implements OnModuleInit, OnModuleDestroy {
     if (type === 'register') {
       const pendingUser = this.pendingUsers.get(normalizedEmail);
       if (!pendingUser) {
-        throw new NotFoundException('Không tìm thấy thông tin đăng ký đang chờ xác thực cho email này hoặc phiên đăng ký đã hết hạn (> 1 tiếng). Vui lòng thực hiện đăng ký tài khoản');
+        throw new NotFoundException('Registration info not found for this email or session expired (> 1 hour). Please register first');
       }
 
       const otp = this.generateOtp();
@@ -271,7 +271,7 @@ export class OtpService implements OnModuleInit, OnModuleDestroy {
       await this.sendOtpEmail(normalizedEmail, otp, 'register', pendingUser.displayName || pendingUser.username);
 
       return {
-        message: 'Mã OTP đăng ký mới đã được gửi tới email của bạn',
+        message: 'A new registration OTP has been sent to your email',
         expiresAt,
       };
     } else {
@@ -284,7 +284,7 @@ export class OtpService implements OnModuleInit, OnModuleDestroy {
       await this.sendOtpEmail(normalizedEmail, otp, 'reset_password', recipientName);
 
       return {
-        message: 'Mã OTP khôi phục mật khẩu mới đã được gửi tới email của bạn',
+        message: 'A new password reset OTP has been sent to your email',
         expiresAt,
       };
     }
@@ -312,17 +312,17 @@ export class OtpService implements OnModuleInit, OnModuleDestroy {
 
     const isRegister = type === 'register';
     const subject = isRegister
-      ? `[${appName}] Mã xác thực OTP kích hoạt tài khoản`
-      : `[${appName}] Mã xác thực OTP đặt lại mật khẩu`;
+      ? `[${appName}] OTP verification code for account activation`
+      : `[${appName}] OTP verification code for password reset`;
 
-    const title = isRegister ? 'XÁC THỰC ĐĂNG KÝ TÀI KHOẢN' : 'YÊU CẦU ĐẶT LẠI MẬT KHẨU';
+    const title = isRegister ? 'ACCOUNT REGISTRATION VERIFICATION' : 'PASSWORD RESET REQUEST';
     const message = isRegister
-      ? `Chào mừng <strong>${recipientName || 'Chiến Binh'}</strong> gia nhập đấu trường ${appName}! Dưới đây là mã xác thực OTP để hoàn tất đăng ký tài khoản của bạn:`
-      : `Xin chào <strong>${recipientName || 'Chiến Binh'}</strong>! Chúng tôi nhận được yêu cầu đặt lại mật khẩu cho tài khoản liên kết với email này. Dưới đây là mã xác thực OTP của bạn:`;
+      ? `Welcome <strong>${recipientName || 'Warrior'}</strong> to ${appName}! Here is your OTP verification code to complete your registration:`
+      : `Hello <strong>${recipientName || 'Warrior'}</strong>! We received a request to reset the password for your account associated with this email. Here is your OTP verification code:`;
 
     const htmlContent = `
 <!DOCTYPE html>
-<html lang="vi">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -427,7 +427,7 @@ export class OtpService implements OnModuleInit, OnModuleDestroy {
   <div class="container">
     <div class="header">
       <h1>🎮 ${appName}</h1>
-      <p>Hệ Thống Xác Thực Bảo Mật Game</p>
+      <p>Game Security Authentication System</p>
     </div>
     <div class="content">
       <div class="title">${title}</div>
@@ -437,15 +437,15 @@ export class OtpService implements OnModuleInit, OnModuleDestroy {
         <div class="otp-code">${otp}</div>
       </div>
       
-      <div class="expire-note">⏱️ Mã OTP có hiệu lực trong vòng 5 phút</div>
+      <div class="expire-note">⏱️ This OTP code is valid for 5 minutes</div>
 
       <div class="warning">
-        🔒 <strong>Lưu ý bảo mật:</strong> Tuyệt đối không chia sẻ mã OTP này cho bất kỳ ai, kể cả Admin của ${appName}. Nếu bạn không thực hiện yêu cầu này, vui lòng bỏ qua email.
+        🔒 <strong>Security Warning:</strong> Never share this OTP code with anyone, including ${appName} staff. If you did not request this, please ignore this email.
       </div>
     </div>
     <div class="footer">
       <p>© ${new Date().getFullYear()} ${appName}. All rights reserved.</p>
-      <p>Email này được gửi tự động, vui lòng không phản hồi trực tiếp.</p>
+      <p>This is an automated message, please do not reply directly.</p>
     </div>
   </div>
 </body>
@@ -467,7 +467,7 @@ export class OtpService implements OnModuleInit, OnModuleDestroy {
       this.logger.log(`[OTP-SEND-MAIL] 🚀 Đã gửi email OTP thực tế thành công tới: ${to}`);
     } catch (error: any) {
       this.logger.error(`[OTP-SEND-MAIL] ❌ Lỗi gửi email tới ${to}: ${error?.message || error}`);
-      throw new BadRequestException('Không thể gửi email OTP. Vui lòng kiểm tra lại địa chỉ email hoặc thử lại sau');
+      throw new BadRequestException('Failed to send OTP email. Please check your email address or try again later');
     }
   }
 }

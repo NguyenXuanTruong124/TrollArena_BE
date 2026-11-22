@@ -2,24 +2,24 @@ import { ApiProperty } from '@nestjs/swagger';
 import { IsBoolean, IsInt, IsNotEmpty, IsOptional, IsPositive, IsString, Min } from 'class-validator';
 
 export class CreateGemPackageDto {
-  @ApiProperty({ example: 'Gói Tân Thủ', description: 'Tên gói nạp' })
+  @ApiProperty({ example: 'Starter Pack', description: 'Package name' })
   @IsString()
-  @IsNotEmpty({ message: 'Tên gói nạp không được để trống' })
+  @IsNotEmpty({ message: 'Package name cannot be empty' })
   name: string;
 
-  @ApiProperty({ example: 20000, description: 'Số tiền nạp VNĐ' })
-  @IsInt({ message: 'Số tiền nạp phải là số nguyên' })
-  @Min(10000, { message: 'Số tiền tối thiểu là 10.000 VNĐ' })
+  @ApiProperty({ example: 20000, description: 'Top-up amount (VND)' })
+  @IsInt({ message: 'Top-up amount must be an integer' })
+  @Min(10000, { message: 'Minimum top-up amount is 10,000 VND' })
   amount_vnd: number;
 
-  @ApiProperty({ example: 100, description: 'Số Gems nhận được' })
-  @IsInt({ message: 'Số Gems phải là số nguyên' })
-  @IsPositive({ message: 'Số Gems phải lớn hơn 0' })
+  @ApiProperty({ example: 100, description: 'Gems credited' })
+  @IsInt({ message: 'Gems amount must be an integer' })
+  @IsPositive({ message: 'Gems amount must be greater than 0' })
   gem_amount: number;
 
   @ApiProperty({
-    example: 'Gói nạp phổ biến cho tân thủ',
-    description: 'Mô tả gói nạp',
+    example: 'Popular starter package for beginners',
+    description: 'Package description',
     required: false,
   })
   @IsString()
@@ -28,7 +28,7 @@ export class CreateGemPackageDto {
 
   @ApiProperty({
     example: true,
-    description: 'Trạng thái hoạt động',
+    description: 'Active status',
     required: false,
     default: true,
   })

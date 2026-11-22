@@ -26,7 +26,7 @@ import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 
 // =========================================================================
-// 1. Controller Admin Quản lý Phiên bản Ứng dụng (CRUD)
+// 1. Controller for Admin App Version Management (CRUD)
 // =========================================================================
 @ApiTags('App Version')
 @Controller('admin/app-versions')
@@ -37,21 +37,21 @@ export class AdminAppVersionsController {
   constructor(private readonly appVersionsService: AppVersionsService) {}
 
   @Post()
-  @ApiOperation({ summary: 'Tạo mới phiên bản ứng dụng (Admin Create Version)' })
-  @ApiResponse({ status: 201, description: 'Tạo phiên bản thành công' })
-  @ApiResponse({ status: 400, description: 'Phiên bản trên nền tảng này đã tồn tại' })
+  @ApiOperation({ summary: 'Create App Version (Admin)' })
+  @ApiResponse({ status: 201, description: 'Version created successfully' })
+  @ApiResponse({ status: 400, description: 'Version for this platform already exists' })
   create(@Body() dto: CreateAppVersionDto) {
     return this.appVersionsService.create(dto);
   }
 
   @Get()
-  @ApiOperation({ summary: 'Danh sách tất cả phiên bản (Admin Get Versions)' })
+  @ApiOperation({ summary: 'List all app versions (Admin)' })
   @ApiQuery({ name: 'page', required: false, example: 1 })
   @ApiQuery({ name: 'limit', required: false, example: 20 })
-  @ApiQuery({ name: 'component', required: false, description: 'Lọc theo thành phần (client, launcher...)' })
-  @ApiQuery({ name: 'platform', required: false, description: 'Lọc theo hệ điều hành (android, windows, all...)' })
-  @ApiQuery({ name: 'status', required: false, description: 'Lọc theo trạng thái (active, deprecated...)' })
-  @ApiResponse({ status: 200, description: 'Lấy danh sách phiên bản thành công' })
+  @ApiQuery({ name: 'component', required: false, description: 'Filter by component (client, launcher...)' })
+  @ApiQuery({ name: 'platform', required: false, description: 'Filter by OS platform (android, windows, all...)' })
+  @ApiQuery({ name: 'status', required: false, description: 'Filter by status (active, deprecated...)' })
+  @ApiResponse({ status: 200, description: 'Get version list successfully' })
   findAll(
     @Query('page') page?: string,
     @Query('limit') limit?: string,
@@ -69,19 +69,19 @@ export class AdminAppVersionsController {
   }
 
   @Get(':id')
-  @ApiOperation({ summary: 'Xem chi tiết phiên bản (Admin Get Version Detail)' })
-  @ApiParam({ name: 'id', description: 'ID số của phiên bản' })
-  @ApiResponse({ status: 200, description: 'Lấy chi tiết phiên bản thành công' })
-  @ApiResponse({ status: 404, description: 'Phiên bản không tồn tại' })
+  @ApiOperation({ summary: 'Get app version detail (Admin)' })
+  @ApiParam({ name: 'id', description: 'Version numerical ID' })
+  @ApiResponse({ status: 200, description: 'Get version detail successfully' })
+  @ApiResponse({ status: 404, description: 'Version not found' })
   findOne(@Param('id', ParseIntPipe) id: number) {
     return this.appVersionsService.findOne(id);
   }
 
   @Patch(':id')
-  @ApiOperation({ summary: 'Cập nhật phiên bản ứng dụng (Admin Update Version)' })
-  @ApiParam({ name: 'id', description: 'ID số của phiên bản' })
-  @ApiResponse({ status: 200, description: 'Cập nhật phiên bản thành công' })
-  @ApiResponse({ status: 404, description: 'Phiên bản không tồn tại' })
+  @ApiOperation({ summary: 'Update app version (Admin)' })
+  @ApiParam({ name: 'id', description: 'Version numerical ID' })
+  @ApiResponse({ status: 200, description: 'Version updated successfully' })
+  @ApiResponse({ status: 404, description: 'Version not found' })
   update(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: UpdateAppVersionDto,
@@ -90,17 +90,17 @@ export class AdminAppVersionsController {
   }
 
   @Delete(':id')
-  @ApiOperation({ summary: 'Xóa phiên bản ứng dụng (Admin Delete Version)' })
-  @ApiParam({ name: 'id', description: 'ID số của phiên bản' })
-  @ApiResponse({ status: 200, description: 'Xóa phiên bản thành công' })
-  @ApiResponse({ status: 404, description: 'Phiên bản không tồn tại' })
+  @ApiOperation({ summary: 'Delete app version (Admin)' })
+  @ApiParam({ name: 'id', description: 'Version numerical ID' })
+  @ApiResponse({ status: 200, description: 'Version deleted successfully' })
+  @ApiResponse({ status: 404, description: 'Version not found' })
   remove(@Param('id', ParseIntPipe) id: number) {
     return this.appVersionsService.remove(id);
   }
 }
 
 // =========================================================================
-// 2. Controller Client / Game kiểm tra cập nhật phiên bản
+// 2. Controller Client / Game check update version
 // =========================================================================
 @ApiTags('App Version')
 @Controller('app-versions')
@@ -109,13 +109,13 @@ export class AppVersionsController {
 
   @Get('check-update')
   @ApiOperation({
-    summary: 'Kiểm tra phiên bản cập nhật (Check App Update)',
-    description: 'Game client khi mở lên gọi API này để kiểm tra xem có bản cập nhật mới không và có bắt buộc update hay không',
+    summary: 'Check App Update',
+    description: 'Game client calls this endpoint on startup to verify if a new update is available and if mandatory',
   })
-  @ApiQuery({ name: 'component', required: false, example: 'client', description: 'Thành phần kiểm tra' })
-  @ApiQuery({ name: 'platform', required: false, example: 'android', description: 'Hệ điều hành hiện tại' })
-  @ApiQuery({ name: 'currentVersion', required: false, example: '1.0.0', description: 'Phiên bản hiện tại của client' })
-  @ApiResponse({ status: 200, description: 'Kiểm tra phiên bản thành công' })
+  @ApiQuery({ name: 'component', required: false, example: 'client', description: 'Component to check' })
+  @ApiQuery({ name: 'platform', required: false, example: 'android', description: 'Current operating system platform' })
+  @ApiQuery({ name: 'currentVersion', required: false, example: '1.0.0', description: 'Current client version' })
+  @ApiResponse({ status: 200, description: 'Version check completed successfully' })
   checkUpdate(
     @Query('component') component?: string,
     @Query('platform') platform?: string,

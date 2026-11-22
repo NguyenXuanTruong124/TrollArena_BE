@@ -9,7 +9,7 @@ import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class RecordPlayerResultDto {
-  @ApiProperty({ description: 'ID người chơi (UUID hoặc Username / DisplayName)' })
+  @ApiProperty({ description: 'Player ID (UUID or Username / DisplayName)' })
   @IsString()
   userId: string;
 
@@ -18,46 +18,46 @@ export class RecordPlayerResultDto {
   @IsString()
   team?: string;
 
-  @ApiProperty({ description: 'Điểm số đạt được trong trận', example: 12 })
+  @ApiProperty({ description: 'Score achieved in match', example: 12 })
   @IsInt()
   score: number;
 
-  @ApiProperty({ description: 'Thứ hạng trong trận (#1 -> #4)', example: 1 })
+  @ApiProperty({ description: 'Rank in match (#1 -> #4)', example: 1 })
   @IsInt()
   rank: number;
 }
 
 export class RecordCompletedMatchDto {
-  @ApiPropertyOptional({ description: 'Mã định danh duy nhất của lượt trận (Match Session ID) chống trùng lặp tuyệt đối', example: 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11' })
+  @ApiPropertyOptional({ description: 'Unique match session ID for absolute deduplication', example: 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11' })
   @IsOptional()
   @IsString()
   sessionId?: string;
 
-  @ApiPropertyOptional({ description: 'Mã phòng (Room ID)' })
+  @ApiPropertyOptional({ description: 'Room ID' })
   @IsOptional()
   @IsString()
   roomId?: string;
 
-  @ApiPropertyOptional({ description: 'Chế độ chơi (FFA, 2V2, ...)', default: 'FFA' })
+  @ApiPropertyOptional({ description: 'Game mode (FFA, 2V2, ...)', default: 'FFA' })
   @IsOptional()
   @IsString()
   gameMode?: string;
 
-  @ApiPropertyOptional({ description: 'ID của Map nếu có' })
+  @ApiPropertyOptional({ description: 'Map ID if available' })
   @IsOptional()
   @IsInt()
   mapId?: number;
 
-  @ApiPropertyOptional({ description: 'ID của Dedicated Game Server nếu có' })
+  @ApiPropertyOptional({ description: 'Dedicated Game Server ID if available' })
   @IsOptional()
   @IsString()
   serverId?: string;
 
-  @ApiPropertyOptional({ description: 'Thời gian bắt đầu trận đấu' })
+  @ApiPropertyOptional({ description: 'Match start timestamp' })
   @IsOptional()
   startTime?: Date;
 
-  @ApiPropertyOptional({ description: 'Thời gian kết thúc trận đấu' })
+  @ApiPropertyOptional({ description: 'Match end timestamp' })
   @IsOptional()
   endTime?: Date;
 

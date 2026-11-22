@@ -8,15 +8,15 @@ import {
 
 export class CreatePaymentDto {
   @ApiProperty({
-    description: 'ID gói nạp Gems (UUID từ bảng gem_packages)',
+    description: 'Gems top-up package ID (UUID from gem_packages table)',
     example: 'd9b2d63d-a232-4e0e-9c2b-e7b8f9e12345',
   })
-  @IsNotEmpty({ message: 'Vui lòng chọn gói nạp (packageId)' })
+  @IsNotEmpty({ message: 'Please select a top-up package (packageId)' })
   @IsString()
   packageId: string;
 
   @ApiPropertyOptional({
-    description: 'Số tiền VND nạp (tùy chọn)',
+    description: 'Top-up amount in VND (optional)',
     example: 20000,
   })
   @IsOptional()
@@ -24,7 +24,7 @@ export class CreatePaymentDto {
   amount?: number;
 
   @ApiPropertyOptional({
-    description: 'URL chuyển hướng khi thanh toán thành công (Tùy chọn, mặc định lấy từ .env)',
+    description: 'Redirect URL on payment success (Optional, default from .env)',
     example: 'https://truongnguyen.me/successfulpayment',
   })
   @IsOptional()
@@ -32,7 +32,7 @@ export class CreatePaymentDto {
   returnUrl?: string;
 
   @ApiPropertyOptional({
-    description: 'URL chuyển hướng khi hủy thanh toán (Tùy chọn, mặc định lấy từ .env)',
+    description: 'Redirect URL on payment cancellation (Optional, default from .env)',
     example: 'https://truongnguyen.me/payment/cancel',
   })
   @IsOptional()
@@ -41,18 +41,18 @@ export class CreatePaymentDto {
 }
 
 export class WebhookPaymentDto {
-  @ApiProperty({ description: 'Mã kết quả (00 là thành công)' })
+  @ApiProperty({ description: 'Result code (00 is success)' })
   code: string;
 
-  @ApiProperty({ description: 'Mô tả' })
+  @ApiProperty({ description: 'Description' })
   desc: string;
 
-  @ApiProperty({ description: 'Trạng thái xử lý' })
+  @ApiProperty({ description: 'Processing status' })
   success: boolean;
 
-  @ApiProperty({ description: 'Dữ liệu giao dịch' })
+  @ApiProperty({ description: 'Transaction data' })
   data: any;
 
-  @ApiProperty({ description: 'Chữ ký số SHA-256 để xác thực dữ liệu' })
+  @ApiProperty({ description: 'SHA-256 digital signature to verify data' })
   signature: string;
 }
