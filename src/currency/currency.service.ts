@@ -26,7 +26,7 @@ export class CurrencyService {
 
     if (!user) {
       this.logger.warn(`[CURRENCY-BALANCE] ❌ Không tìm thấy User ID: ${userId}`);
-      throw new NotFoundException('Không tìm thấy người chơi');
+      throw new NotFoundException('Player not found');
     }
 
     let wallet = await this.prisma.wallets.findUnique({
@@ -89,7 +89,7 @@ export class CurrencyService {
     );
 
     if (amount <= 0) {
-      throw new BadRequestException('Số tiền cộng phải lớn hơn 0');
+      throw new BadRequestException('Amount to add must be greater than 0');
     }
 
     // Đảm bảo user tồn tại
@@ -99,7 +99,7 @@ export class CurrencyService {
     });
 
     if (!user) {
-      throw new NotFoundException('Không tìm thấy người chơi');
+      throw new NotFoundException('Player not found');
     }
 
     const isCoins = currencyType === 'coins';
@@ -125,7 +125,7 @@ export class CurrencyService {
     );
 
     return {
-      message: `Đã cộng ${amount} ${currencyType} thành công`,
+      message: `Successfully added ${amount} ${currencyType}`,
       userId,
       amountAdded: amount,
       currencyType,
@@ -152,7 +152,7 @@ export class CurrencyService {
     );
 
     if (amount <= 0) {
-      throw new BadRequestException('Số tiền trừ phải lớn hơn 0');
+      throw new BadRequestException('Amount to deduct must be greater than 0');
     }
 
     const wallet = await this.prisma.wallets.findUnique({
@@ -167,7 +167,7 @@ export class CurrencyService {
         `[CURRENCY-DEDUCT] ❌ Không đủ số dư ${currencyType}! Hiện có: ${currentBalance}, Yêu cầu: ${amount}`,
       );
       throw new BadRequestException(
-        `Số dư ${currencyType} không đủ để thực hiện giao dịch (Hiện có: ${currentBalance}, Cần: ${amount})`,
+        `Insufficient ${currencyType} balance to complete transaction (Current: ${currentBalance}, Required: ${amount})`,
       );
     }
 
@@ -186,7 +186,7 @@ export class CurrencyService {
     );
 
     return {
-      message: `Đã trừ ${amount} ${currencyType} thành công`,
+      message: `Successfully deducted ${amount} ${currencyType}`,
       userId,
       amountDeducted: amount,
       currencyType,
@@ -213,11 +213,11 @@ export class CurrencyService {
     );
 
     if (amount <= 0) {
-      throw new BadRequestException('Số tiền chuyển phải lớn hơn 0');
+      throw new BadRequestException('Transfer amount must be greater than 0');
     }
 
     if (fromUserId === toUserId) {
-      throw new BadRequestException('Không thể chuyển tiền cho chính mình');
+      throw new BadRequestException('Cannot transfer currency to yourself');
     }
 
     return this.prisma.$transaction(async (tx) => {
@@ -232,7 +232,7 @@ export class CurrencyService {
 
       if (!senderWallet || senderBalance < amount) {
         throw new BadRequestException(
-          `Người gửi không đủ ${currencyType} (Hiện có: ${senderBalance}, Cần: ${amount})`,
+          `Sender has insufficient ${currencyType} (Current: ${senderBalance}, Required: ${amount})`,
         );
       }
 
@@ -265,7 +265,7 @@ export class CurrencyService {
       });
 
       return {
-        message: `Chuyển ${amount} ${currencyType} thành công`,
+        message: `Successfully transferred ${amount} ${currencyType}`,
         fromUserId,
         toUserId,
         amount,

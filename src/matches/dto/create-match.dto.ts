@@ -13,15 +13,15 @@ import {
 export class MatchPlayerDto {
   @ApiProperty({
     example: '123e4567-e89b-12d3-a456-426614174000',
-    description: 'UUID của người chơi',
+    description: 'Player UUID',
   })
-  @IsUUID('4', { message: 'userId phải là UUID hợp lệ' })
-  @IsNotEmpty({ message: 'userId không được để trống' })
+  @IsUUID('4', { message: 'userId must be a valid UUID' })
+  @IsNotEmpty({ message: 'userId cannot be empty' })
   userId: string;
 
   @ApiProperty({
     example: 'red',
-    description: 'Phe/đội của người chơi (red, blue, solo...)',
+    description: 'Player team (red, blue, solo...)',
     required: false,
     default: 'red',
   })
@@ -33,19 +33,19 @@ export class MatchPlayerDto {
 export class CreateMatchDto {
   @ApiProperty({
     example: '123e4567-e89b-12d3-a456-426614174000',
-    description: 'UUID của máy chủ game (game_servers)',
+    description: 'Game server UUID (game_servers)',
     required: false,
   })
-  @IsUUID('4', { message: 'serverId phải là định dạng UUID hợp lệ' })
+  @IsUUID('4', { message: 'serverId must be a valid UUID format' })
   @IsOptional()
   serverId?: string;
 
   @ApiProperty({
     example: 1,
-    description: 'ID bản đồ thi đấu (maps)',
+    description: 'Match map ID (maps)',
     required: false,
   })
-  @IsInt({ message: 'mapId phải là số nguyên' })
+  @IsInt({ message: 'mapId must be an integer' })
   @IsOptional()
   mapId?: number;
 

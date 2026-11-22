@@ -26,7 +26,7 @@ import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 
 // =========================================================================
-// 1. Controller Admin Quản lý Game Server (CRUD)
+// 1. Controller for Admin Game Server Management (CRUD)
 // =========================================================================
 @ApiTags('Game Server')
 @Controller('admin/game-servers')
@@ -37,21 +37,21 @@ export class AdminGameServersController {
   constructor(private readonly gameServersService: GameServersService) {}
 
   @Post()
-  @ApiOperation({ summary: 'Tạo máy chủ game mới (Admin Create Game Server)' })
-  @ApiResponse({ status: 201, description: 'Tạo máy chủ thành công' })
-  @ApiResponse({ status: 400, description: 'IP và Port bị trùng lặp' })
+  @ApiOperation({ summary: 'Create Game Server (Admin)' })
+  @ApiResponse({ status: 201, description: 'Created game server successfully' })
+  @ApiResponse({ status: 400, description: 'Duplicate IP and Port' })
   create(@Body() dto: CreateGameServerDto) {
     return this.gameServersService.create(dto);
   }
 
   @Get()
-  @ApiOperation({ summary: 'Danh sách tất cả máy chủ game (Admin Get Game Servers)' })
+  @ApiOperation({ summary: 'List all game servers (Admin)' })
   @ApiQuery({ name: 'page', required: false, example: 1 })
   @ApiQuery({ name: 'limit', required: false, example: 20 })
-  @ApiQuery({ name: 'search', required: false, description: 'Tìm theo IP hoặc phiên bản server' })
-  @ApiQuery({ name: 'region', required: false, description: 'Lọc theo khu vực (asia, eu, us...)' })
-  @ApiQuery({ name: 'status', required: false, description: 'Lọc theo trạng thái (online, offline, maintenance...)' })
-  @ApiResponse({ status: 200, description: 'Lấy danh sách máy chủ thành công' })
+  @ApiQuery({ name: 'search', required: false, description: 'Search by IP or server version' })
+  @ApiQuery({ name: 'region', required: false, description: 'Filter by region (asia, eu, us...)' })
+  @ApiQuery({ name: 'status', required: false, description: 'Filter by status (online, offline, maintenance...)' })
+  @ApiResponse({ status: 200, description: 'Get game server list successfully' })
   findAll(
     @Query('page') page?: string,
     @Query('limit') limit?: string,
@@ -69,20 +69,20 @@ export class AdminGameServersController {
   }
 
   @Get(':serverId')
-  @ApiOperation({ summary: 'Xem chi tiết máy chủ game (Admin Get Game Server Detail)' })
-  @ApiParam({ name: 'serverId', description: 'UUID của máy chủ game' })
-  @ApiResponse({ status: 200, description: 'Lấy chi tiết máy chủ thành công' })
-  @ApiResponse({ status: 404, description: 'Máy chủ không tồn tại' })
+  @ApiOperation({ summary: 'Get game server detail (Admin)' })
+  @ApiParam({ name: 'serverId', description: 'Game server UUID' })
+  @ApiResponse({ status: 200, description: 'Get game server detail successfully' })
+  @ApiResponse({ status: 404, description: 'Game server not found' })
   findOne(@Param('serverId') serverId: string) {
     return this.gameServersService.findOne(serverId);
   }
 
   @Patch(':serverId')
-  @ApiOperation({ summary: 'Cập nhật thông tin máy chủ game (Admin Update Game Server)' })
-  @ApiParam({ name: 'serverId', description: 'UUID của máy chủ game' })
-  @ApiResponse({ status: 200, description: 'Cập nhật máy chủ thành công' })
-  @ApiResponse({ status: 400, description: 'IP và Port bị trùng lặp' })
-  @ApiResponse({ status: 404, description: 'Máy chủ không tồn tại' })
+  @ApiOperation({ summary: 'Update game server (Admin)' })
+  @ApiParam({ name: 'serverId', description: 'Game server UUID' })
+  @ApiResponse({ status: 200, description: 'Game server updated successfully' })
+  @ApiResponse({ status: 400, description: 'Duplicate IP and Port' })
+  @ApiResponse({ status: 404, description: 'Game server not found' })
   update(
     @Param('serverId') serverId: string,
     @Body() dto: UpdateGameServerDto,
@@ -92,19 +92,19 @@ export class AdminGameServersController {
 
   @Delete(':serverId')
   @ApiOperation({
-    summary: 'Xóa hoặc vô hiệu hóa máy chủ game (Admin Delete Game Server)',
-    description: 'Nếu máy chủ đã từng phục vụ trận đấu sẽ tự động chuyển sang offline để bảo toàn lịch sử',
+    summary: 'Delete or deactivate game server (Admin)',
+    description: 'If server served matches, switches to offline to preserve history',
   })
-  @ApiParam({ name: 'serverId', description: 'UUID của máy chủ game' })
-  @ApiResponse({ status: 200, description: 'Xóa hoặc chuyển offline máy chủ thành công' })
-  @ApiResponse({ status: 404, description: 'Máy chủ không tồn tại' })
+  @ApiParam({ name: 'serverId', description: 'Game server UUID' })
+  @ApiResponse({ status: 200, description: 'Deleted or moved to offline successfully' })
+  @ApiResponse({ status: 404, description: 'Game server not found' })
   remove(@Param('serverId') serverId: string) {
     return this.gameServersService.remove(serverId);
   }
 }
 
 // =========================================================================
-// 2. Controller dành cho Game Server gửi Heartbeat & Client xem Server Online
+// 2. Controller for Game Server Heartbeat & Client Active Servers
 // =========================================================================
 @ApiTags('Game Server')
 @Controller('game-servers')
@@ -116,14 +116,14 @@ export class GameServersController {
   @Roles('game_server', 'admin')
   @ApiBearerAuth('jwt')
   @ApiOperation({
-    summary: 'Báo nhịp tim định kỳ máy chủ (Game Server Heartbeat)',
-    description: 'Game Server định kỳ gọi để cập nhật thời gian hoạt động và số lượng người chơi đang kết nối',
+    summary: 'Periodic server heartbeat',
+    description: 'Game Server periodically calls to refresh active timestamp and connected player count',
   })
-  @ApiParam({ name: 'serverId', description: 'UUID của máy chủ' })
-  @ApiQuery({ name: 'currentPlayers', required: false, example: 2, description: 'Số người chơi đang kết nối' })
-  @ApiResponse({ status: 200, description: 'Ghi nhận heartbeat thành công' })
-  @ApiResponse({ status: 400, description: 'Số lượng người chơi vượt quá sức chứa tối đa của server' })
-  @ApiResponse({ status: 404, description: 'Máy chủ không tồn tại' })
+  @ApiParam({ name: 'serverId', description: 'Server UUID' })
+  @ApiQuery({ name: 'currentPlayers', required: false, example: 2, description: 'Connected players count' })
+  @ApiResponse({ status: 200, description: 'Heartbeat acknowledged' })
+  @ApiResponse({ status: 400, description: 'Current players exceeds server capacity' })
+  @ApiResponse({ status: 404, description: 'Game server not found' })
   heartbeat(
     @Param('serverId') serverId: string,
     @Query('currentPlayers') queryCurrentPlayers?: string,
@@ -140,9 +140,9 @@ export class GameServersController {
   }
 
   @Get()
-  @ApiOperation({ summary: 'Lấy danh sách các máy chủ Online (Get Active Game Servers)' })
-  @ApiQuery({ name: 'region', required: false, description: 'Lọc theo khu vực (asia, eu...)' })
-  @ApiResponse({ status: 200, description: 'Lấy danh sách máy chủ online thành công' })
+  @ApiOperation({ summary: 'Get active online game servers' })
+  @ApiQuery({ name: 'region', required: false, description: 'Filter by region (asia, eu...)' })
+  @ApiResponse({ status: 200, description: 'Get online servers successfully' })
   getActiveServers(@Query('region') region?: string) {
     return this.gameServersService.getActiveServers(region);
   }

@@ -10,70 +10,70 @@ import {
 export class CreateAppVersionDto {
   @ApiProperty({
     example: 'client',
-    description: 'Thành phần ứng dụng (client, launcher, game...)',
+    description: 'Application component (client, launcher, game...)',
     default: 'client',
   })
-  @IsString({ message: 'component phải là chuỗi ký tự' })
-  @IsNotEmpty({ message: 'component không được để trống' })
+  @IsString({ message: 'component must be a string' })
+  @IsNotEmpty({ message: 'component cannot be empty' })
   component: string;
 
   @ApiProperty({
     example: 'all',
-    description: 'Hệ điều hành / Nền tảng (all, android, windows, ios...)',
+    description: 'Operating system / Platform (all, android, windows, ios...)',
     required: false,
     default: 'all',
   })
-  @IsString({ message: 'platform phải là chuỗi ký tự' })
+  @IsString({ message: 'platform must be a string' })
   @IsOptional()
   platform?: string;
 
   @ApiProperty({
     example: '1.0.1',
-    description: 'Mã số phiên bản (Version Code)',
+    description: 'Version Code',
   })
-  @IsString({ message: 'versionCode phải là chuỗi ký tự' })
-  @IsNotEmpty({ message: 'versionCode không được để trống' })
+  @IsString({ message: 'versionCode must be a string' })
+  @IsNotEmpty({ message: 'versionCode cannot be empty' })
   versionCode: string;
 
   @ApiProperty({
     example: true,
-    description: 'Bắt buộc cập nhật để vào game hay không (Force update)',
+    description: 'Whether update is mandatory (Force update)',
     required: false,
     default: true,
   })
-  @IsBoolean({ message: 'isMandatoryUpdate phải là kiểu boolean (true/false)' })
+  @IsBoolean({ message: 'isMandatoryUpdate must be a boolean (true/false)' })
   @IsOptional()
   isMandatoryUpdate?: boolean;
 
   @ApiProperty({
     example: 'https://storage.trollarena.com/builds/v1.0.1.apk',
-    description: 'Đường dẫn tải file cài đặt hoặc bản vá',
+    description: 'Download URL for installer or patch',
     required: false,
   })
-  @IsString({ message: 'downloadUrl phải là chuỗi ký tự' })
+  @IsString({ message: 'downloadUrl must be a string' })
   @IsOptional()
   downloadUrl?: string;
 
   @ApiProperty({
     example: 'active',
-    description: 'Trạng thái phiên bản',
+    description: 'Version status',
     required: false,
     default: 'active',
     enum: ['active', 'deprecated', 'beta'],
   })
-  @IsString({ message: 'status phải là chuỗi ký tự' })
+  @IsString({ message: 'status must be a string' })
   @IsIn(['active', 'deprecated', 'beta'], {
-    message: 'status chỉ có thể là: active, deprecated, beta',
+    message: 'status can only be: active, deprecated, beta',
   })
   @IsOptional()
   status?: string;
 
   @ApiProperty({
-    example: 'Cập nhật thêm Map Đấu trường Cổ Đại, sửa lỗi kết nối',
-    description: 'Ghi chú nội dung bản cập nhật',
+    example: 'Added Ancient Arena map, connection bug fixes',
+    description: 'Release notes',
     required: false,
   })
-  @IsString({ message: 'releaseNotes phải là chuỗi ký tự' })
+  @IsString({ message: 'releaseNotes must be a string' })
   @IsOptional()
   releaseNotes?: string;
 }

@@ -104,7 +104,7 @@ export class ShopService {
 
     if (!item) {
       this.logger.warn(`[SHOP-ITEM-DETAIL] ❌ Vật phẩm không tồn tại hoặc đã ngừng bán: ${itemId}`);
-      throw new NotFoundException('Vật phẩm không tồn tại hoặc đã ngừng bán');
+      throw new NotFoundException('Item not found or no longer available for purchase');
     }
 
     this.logger.log(`[SHOP-ITEM-DETAIL] ✅ Tìm thấy vật phẩm: "${item.name}"`);
@@ -126,7 +126,7 @@ export class ShopService {
 
     if (!item) {
       this.logger.warn(`[SHOP-PURCHASE] ❌ Vật phẩm không tồn tại hoặc đã ngừng bán: ${dto.itemId}`);
-      throw new NotFoundException('Vật phẩm không tồn tại hoặc đã ngừng bán');
+      throw new NotFoundException('Item not found or no longer available for purchase');
     }
 
     // Kiểm tra người chơi đã sở hữu vật phẩm này chưa (đối với skin/vũ khí không mua trùng)
@@ -141,7 +141,7 @@ export class ShopService {
 
     if (existingOwnership) {
       this.logger.warn(`[SHOP-PURCHASE] ❌ User ${userId} đã sở hữu vật phẩm này rồi`);
-      throw new BadRequestException('Bạn đã sở hữu vật phẩm này trong kho đồ!');
+      throw new BadRequestException('You already own this item in your inventory!');
     }
 
     // Lấy ví tiền người chơi
@@ -165,7 +165,7 @@ export class ShopService {
           `[SHOP-PURCHASE] ❌ Không đủ Coins! Cần: ${totalPrice}, Hiện có: ${wallet.coins}`,
         );
         throw new BadRequestException(
-          `Số dư Coins không đủ! Bạn cần ${totalPrice} Coins nhưng chỉ có ${wallet.coins ?? 0} Coins.`,
+          `Insufficient Coins balance! You need ${totalPrice} Coins but currently have ${wallet.coins ?? 0} Coins.`,
         );
       }
     } else {
@@ -174,7 +174,7 @@ export class ShopService {
           `[SHOP-PURCHASE] ❌ Không đủ Gems! Cần: ${totalPrice}, Hiện có: ${wallet.gems}`,
         );
         throw new BadRequestException(
-          `Số dư Gems không đủ! Bạn cần ${totalPrice} Gems nhưng chỉ có ${wallet.gems ?? 0} Gems.`,
+          `Insufficient Gems balance! You need ${totalPrice} Gems but currently have ${wallet.gems ?? 0} Gems.`,
         );
       }
     }
@@ -230,7 +230,7 @@ export class ShopService {
     );
 
     return {
-      message: `Mua thành công vật phẩm "${item.name}"`,
+      message: `Successfully purchased item "${item.name}"`,
       purchasedItem: {
         id: item.id,
         name: item.name,

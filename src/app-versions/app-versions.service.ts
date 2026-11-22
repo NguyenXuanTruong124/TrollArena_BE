@@ -36,7 +36,7 @@ export class AppVersionsService {
         `[VERSION-CREATE] ❌ Phiên bản ${dto.versionCode} của ${dto.component} (${platform}) đã tồn tại`,
       );
       throw new BadRequestException(
-        `Phiên bản ${dto.versionCode} của ${dto.component} trên nền tảng ${platform} đã tồn tại trong hệ thống`,
+        `Version ${dto.versionCode} of ${dto.component} on platform ${platform} already exists in the system`,
       );
     }
 
@@ -129,7 +129,7 @@ export class AppVersionsService {
 
     if (!version) {
       this.logger.warn(`[VERSION-DETAIL] ❌ Không tìm thấy phiên bản ID: ${id}`);
-      throw new NotFoundException(`Không tìm thấy phiên bản với ID: ${id}`);
+      throw new NotFoundException(`Version with ID ${id} not found`);
     }
 
     return {
@@ -157,7 +157,7 @@ export class AppVersionsService {
 
     if (!existing) {
       this.logger.warn(`[VERSION-UPDATE] ❌ Không tìm thấy phiên bản ID: ${id}`);
-      throw new NotFoundException(`Không tìm thấy phiên bản với ID: ${id}`);
+      throw new NotFoundException(`Version with ID ${id} not found`);
     }
 
     const updated = await this.prisma.app_versions.update({
@@ -193,7 +193,7 @@ export class AppVersionsService {
 
     if (!existing) {
       this.logger.warn(`[VERSION-DELETE] ❌ Không tìm thấy phiên bản ID: ${id}`);
-      throw new NotFoundException(`Không tìm thấy phiên bản với ID: ${id}`);
+      throw new NotFoundException(`Version with ID ${id} not found`);
     }
 
     await this.prisma.app_versions.delete({
@@ -203,7 +203,7 @@ export class AppVersionsService {
     this.logger.log(`[VERSION-DELETE] ✅ Đã xóa phiên bản ID: ${id}`);
 
     return {
-      message: `Đã xóa phiên bản ${existing.component} v${existing.version_code} (${existing.platform}) thành công`,
+      message: `Version ${existing.component} v${existing.version_code} (${existing.platform}) deleted successfully`,
     };
   }
 
@@ -232,7 +232,7 @@ export class AppVersionsService {
     if (!latest) {
       return {
         hasUpdate: false,
-        message: 'Hiện tại chưa có phiên bản cập nhật nào cho nền tảng này',
+        message: 'No update available for this platform at this time',
       };
     }
 

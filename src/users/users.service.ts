@@ -61,7 +61,7 @@ export class UsersService {
 
     if (!user) {
       this.logger.warn(`[USERS-ME] ❌ Không tìm thấy user ID: ${userId}`);
-      throw new NotFoundException('Không tìm thấy thông tin người dùng');
+      throw new NotFoundException('User profile not found');
     }
 
     this.logger.log(
@@ -113,7 +113,7 @@ export class UsersService {
       this.logger.warn(
         `[ADMIN-USER-LOOKUP] ❌ Không tìm thấy người chơi với ID: ${targetUserId}`,
       );
-      throw new NotFoundException('Không tìm thấy người chơi với ID này');
+      throw new NotFoundException('Player not found with this ID');
     }
 
     this.logger.log(
@@ -150,7 +150,7 @@ export class UsersService {
 
     if (!user) {
       this.logger.warn(`[USERS-UPDATE-ME] ❌ Không tìm thấy user ID: ${userId}`);
-      throw new NotFoundException('Không tìm thấy người dùng');
+      throw new NotFoundException('User not found');
     }
 
     // Chuẩn hóa email nếu có cập nhật
@@ -167,7 +167,7 @@ export class UsersService {
 
         if (existingEmail) {
           this.logger.warn(`[USERS-UPDATE-ME] ❌ Email "${normalizedEmail}" đã được sử dụng bởi user khác`);
-          throw new ConflictException('Email này đã được sử dụng bởi tài khoản khác');
+          throw new ConflictException('This email is already in use by another account');
         }
       }
     }
@@ -198,7 +198,7 @@ export class UsersService {
     );
 
     return {
-      message: 'Cập nhật thông tin thành công',
+      message: 'Profile updated successfully',
       user: {
         id: updatedUser.id,
         username: updatedUser.username,
@@ -239,7 +239,7 @@ export class UsersService {
       this.logger.warn(
         `[USERS-UPDATE] 🚫 Từ chối: User ${currentUser.userId} cố tình sửa thông tin của User ${targetUserId}`,
       );
-      throw new ForbiddenException('Bạn chỉ có quyền cập nhật thông tin của chính mình');
+      throw new ForbiddenException('You only have permission to update your own profile');
     }
 
     return this.updateMyProfile(targetUserId, dto);

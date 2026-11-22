@@ -12,48 +12,48 @@ import {
 export class CreateMapDto {
   @ApiProperty({
     example: 'MAP_ARENA_01',
-    description: 'Mã định danh duy nhất của bản đồ (Code dùng trong Unity)',
+    description: 'Unique map identifier code (used in Unity)',
   })
-  @IsString({ message: 'code phải là chuỗi ký tự' })
-  @IsNotEmpty({ message: 'code không được để trống' })
+  @IsString({ message: 'code must be a string' })
+  @IsNotEmpty({ message: 'code cannot be empty' })
   code: string;
 
   @ApiProperty({
-    example: 'Đấu trường Troll Cổ Đại',
-    description: 'Tên hiển thị của bản đồ',
+    example: 'Ancient Troll Arena',
+    description: 'Map display name',
   })
-  @IsString({ message: 'name phải là chuỗi ký tự' })
-  @IsNotEmpty({ message: 'name không được để trống' })
+  @IsString({ message: 'name must be a string' })
+  @IsNotEmpty({ message: 'name cannot be empty' })
   name: string;
 
   @ApiProperty({
-    example: 'Bản đồ chiến đấu 4 người chơi với nhiều chướng ngại vật bẫy gai',
-    description: 'Mô tả chi tiết bản đồ',
+    example: '4-player combat arena with obstacle spike traps',
+    description: 'Detailed map description',
     required: false,
   })
-  @IsString({ message: 'description phải là chuỗi ký tự' })
+  @IsString({ message: 'description must be a string' })
   @IsOptional()
   description?: string;
 
   @ApiProperty({
     example: 4,
-    description: 'Số người chơi tối đa trong 1 trận trên bản đồ này',
+    description: 'Maximum players per match on this map',
     required: false,
     default: 4,
   })
-  @IsInt({ message: 'maxPlayers phải là số nguyên' })
-  @Min(2, { message: 'maxPlayers tối thiểu là 2' })
-  @Max(100, { message: 'maxPlayers tối đa là 100' })
+  @IsInt({ message: 'maxPlayers must be an integer' })
+  @Min(2, { message: 'maxPlayers must be at least 2' })
+  @Max(100, { message: 'maxPlayers must not exceed 100' })
   @IsOptional()
   maxPlayers?: number;
 
   @ApiProperty({
     example: true,
-    description: 'Trạng thái hoạt động (cho phép tạo trận trên map này hay không)',
+    description: 'Operating status (allow creating matches on this map)',
     required: false,
     default: true,
   })
-  @IsBoolean({ message: 'isActive phải là kiểu boolean (true/false)' })
+  @IsBoolean({ message: 'isActive must be a boolean (true/false)' })
   @IsOptional()
   isActive?: boolean;
 }

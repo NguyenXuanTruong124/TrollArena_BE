@@ -20,12 +20,12 @@ export class GameServersService {
   async create(dto: CreateGameServerDto) {
     const ip = dto.ipAddress || dto.ip_address;
     if (!ip) {
-      throw new BadRequestException('Địa chỉ IP máy chủ (ipAddress) không được để trống');
+      throw new BadRequestException('Server IP address (ipAddress) cannot be empty');
     }
 
     const version = dto.serverVersion || dto.server_version;
     if (!version) {
-      throw new BadRequestException('Phiên bản máy chủ (serverVersion) không được để trống');
+      throw new BadRequestException('Server version (serverVersion) cannot be empty');
     }
 
     const maxPlayers =
@@ -56,7 +56,7 @@ export class GameServersService {
     if (existing) {
       this.logger.warn(`[SERVER-CREATE] ❌ Trùng lặp IP và Port: ${ip}:${dto.port}`);
       throw new BadRequestException(
-        `Máy chủ với địa chỉ ${ip}:${dto.port} đã tồn tại trong hệ thống`,
+        `Server with address ${ip}:${dto.port} already exists in the system`,
       );
     }
 
@@ -170,7 +170,7 @@ export class GameServersService {
 
     if (!server) {
       this.logger.warn(`[SERVER-DETAIL] ❌ Không tìm thấy máy chủ ID: ${id}`);
-      throw new NotFoundException(`Không tìm thấy máy chủ với ID: ${id}`);
+      throw new NotFoundException(`Game server not found with ID: ${id}`);
     }
 
     return {
@@ -185,7 +185,7 @@ export class GameServersService {
       lastHeartbeat: server.last_heartbeat,
       recentMatches: server.matches.map((m) => ({
         id: m.id,
-        mapName: m.maps?.name || 'Không xác định',
+        mapName: m.maps?.name || 'Unknown',
         gameMode: m.game_mode,
         status: m.status,
         playerCount: m._count?.match_players || 0,
@@ -207,7 +207,7 @@ export class GameServersService {
 
     if (!existing) {
       this.logger.warn(`[SERVER-UPDATE] ❌ Không tìm thấy máy chủ ID: ${id}`);
-      throw new NotFoundException(`Không tìm thấy máy chủ với ID: ${id}`);
+      throw new NotFoundException(`Game server not found with ID: ${id}`);
     }
 
     const targetIp = dto.ipAddress || dto.ip_address || existing.ip_address;
@@ -228,7 +228,7 @@ export class GameServersService {
           `[SERVER-UPDATE] ❌ Trùng lặp địa chỉ máy chủ: ${targetIp}:${targetPort}`,
         );
         throw new BadRequestException(
-          `Địa chỉ máy chủ ${targetIp}:${targetPort} đã tồn tại trong hệ thống`,
+          `Server address ${targetIp}:${targetPort} already exists in the system`,
         );
       }
     }
@@ -249,16 +249,16 @@ export class GameServersService {
           : (existing.current_players ?? 0);
 
     if (targetCurrentPlayers < 0) {
-      throw new BadRequestException('Số lượng người chơi hiện tại không thể nhỏ hơn 0');
+      throw new BadRequestException('Current players count cannot be less than 0');
     }
 
     if (targetMaxPlayers <= 0) {
-      throw new BadRequestException('Số lượng người chơi tối đa phải lớn hơn 0');
+      throw new BadRequestException('Max players count must be greater than 0');
     }
 
     if (targetCurrentPlayers > targetMaxPlayers) {
       throw new BadRequestException(
-        `Số lượng người chơi hiện tại (${targetCurrentPlayers}) vượt quá số lượng cho phép tối đa của máy chủ (${targetMaxPlayers})`,
+        `Current players count (${targetCurrentPlayers}) exceeds server maximum capacity (${targetMaxPlayers})`,
       );
     }
 
@@ -293,7 +293,7 @@ export class GameServersService {
 
     if (!existing) {
       this.logger.warn(`[SERVER-DELETE] ❌ Không tìm thấy máy chủ ID: ${id}`);
-      throw new NotFoundException(`Không tìm thấy máy chủ với ID: ${id}`);
+      throw new NotFoundException(`Game server not found with ID: ${id}`);
     }
 
     const matchCount = await this.prisma.matches.count({
@@ -311,7 +311,7 @@ export class GameServersService {
       );
 
       return {
-        message: `Máy chủ đã phục vụ ${matchCount} trận đấu trong lịch sử, đã chuyển trạng thái sang "offline" để bảo toàn dữ liệu`,
+        message: `Game server has served ${matchCount} matches in history, status set to "offline" to preserve data`,
         server: offlineServer,
       };
     }
@@ -323,7 +323,7 @@ export class GameServersService {
     this.logger.log(`[SERVER-DELETE] ✅ Đã xóa vĩnh viễn máy chủ ID: ${id}`);
 
     return {
-      message: `Đã xóa vĩnh viễn máy chủ ${existing.ip_address}:${existing.port} thành công`,
+      message: `Permanently deleted game server ${existing.ip_address}:${existing.port} successfully`,
     };
   }
 
@@ -336,7 +336,7 @@ export class GameServersService {
     });
 
     if (!existing) {
-      throw new NotFoundException('Máy chủ không tồn tại');
+      throw new NotFoundException('Game server not found');
     }
 
     if (
@@ -346,7 +346,7 @@ export class GameServersService {
     ) {
       if (currentPlayers < 0) {
         throw new BadRequestException(
-          'Số lượng người chơi hiện tại không hợp lệ (không thể nhỏ hơn 0)',
+          'Current players count is invalid (cannot be negative)',
         );
       }
 
@@ -356,7 +356,7 @@ export class GameServersService {
           `[SERVER-HEARTBEAT] ❌ Vượt quá sức chứa tối đa: Server ID ${id} (Current: ${currentPlayers} > Max: ${maxPlayers})`,
         );
         throw new BadRequestException(
-          `Số lượng người chơi hiện tại (${currentPlayers}) vượt quá số lượng cho phép tối đa của máy chủ (${maxPlayers})`,
+          `Current players count (${currentPlayers}) exceeds server maximum capacity (${maxPlayers})`,
         );
       }
     }

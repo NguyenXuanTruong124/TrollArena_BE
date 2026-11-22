@@ -29,14 +29,14 @@ export class MatchesService {
     );
 
     if (!dto.players || dto.players.length === 0) {
-      throw new BadRequestException('Trận đấu phải có ít nhất 1 người chơi');
+      throw new BadRequestException('Match must have at least 1 player');
     }
 
     // Kiểm tra trùng lặp người chơi trong danh sách tạo trận
     const playerUserIds = dto.players.map((p) => p.userId);
     const uniqueUserIds = new Set(playerUserIds);
     if (uniqueUserIds.size !== playerUserIds.length) {
-      throw new BadRequestException('Danh sách người chơi trong trận đấu bị trùng lặp');
+      throw new BadRequestException('Duplicate players in match list');
     }
 
     // Kiểm tra tất cả người chơi có tồn tại trong hệ thống không
@@ -46,7 +46,7 @@ export class MatchesService {
       });
       if (!user) {
         this.logger.warn(`[MATCH-CREATE] ❌ User ID không tồn tại: ${p.userId}`);
-        throw new NotFoundException(`Người chơi với ID "${p.userId}" không tồn tại trong hệ thống`);
+        throw new NotFoundException(`Player with ID "${p.userId}" does not exist in the system`);
       }
     }
 
@@ -57,7 +57,7 @@ export class MatchesService {
       });
       if (!server) {
         this.logger.warn(`[MATCH-CREATE] ❌ Server ID không tồn tại: ${dto.serverId}`);
-        throw new NotFoundException('Game Server không tồn tại');
+        throw new NotFoundException('Game Server not found');
       }
     }
 
@@ -68,7 +68,7 @@ export class MatchesService {
       });
       if (!map) {
         this.logger.warn(`[MATCH-CREATE] ❌ Map ID không tồn tại: ${dto.mapId}`);
-        throw new NotFoundException('Bản đồ (Map) không tồn tại');
+        throw new NotFoundException('Map not found');
       }
     }
 
@@ -125,16 +125,16 @@ export class MatchesService {
 
     if (!existingMatch) {
       this.logger.warn(`[MATCH-RESULT] ❌ Trận đấu không tồn tại: ${matchId}`);
-      throw new NotFoundException('Không tìm thấy trận đấu');
+      throw new NotFoundException('Match not found');
     }
 
     if (existingMatch.status === 'completed' || existingMatch.status === 'finished') {
       this.logger.warn(`[MATCH-RESULT] ❌ Trận đấu đã hoàn thành trước đó: ${matchId}`);
-      throw new BadRequestException('Trận đấu này đã kết thúc và nộp kết quả trước đó');
+      throw new BadRequestException('This match has already ended and results were submitted');
     }
 
     if (!dto.playerResults || dto.playerResults.length === 0) {
-      throw new BadRequestException('Danh sách kết quả người chơi không được để trống');
+      throw new BadRequestException('Player results list cannot be empty');
     }
 
     // Lấy tập hợp userId của những người chơi thực sự có trong trận đấu này
@@ -149,7 +149,7 @@ export class MatchesService {
           `[MATCH-RESULT] ❌ Người chơi ${p.userId} không tham gia trận đấu ID: ${matchId}`,
         );
         throw new BadRequestException(
-          `Người chơi với ID "${p.userId}" không có trong trận đấu này`,
+          `Player with ID "${p.userId}" is not in this match`,
         );
       }
     }
@@ -209,7 +209,7 @@ export class MatchesService {
     this.logger.log(`[MATCH-RESULT] ✅ Cập nhật kết quả và phát thưởng thành công cho trận ID: ${matchId}`);
 
     return {
-      message: 'Nộp kết quả trận đấu và phát thưởng thành công',
+      message: 'Match result submitted and rewards distributed successfully',
       matchId,
       status: dto.status || 'completed',
       rewardsDistributed: calculatedRewards,
@@ -252,7 +252,7 @@ export class MatchesService {
     );
 
     if (!dto.playerResults || dto.playerResults.length === 0) {
-      throw new BadRequestException('Trận đấu phải có ít nhất 1 người chơi');
+      throw new BadRequestException('Match must have at least 1 player');
     }
 
     // 1. Phân giải người chơi sang User thật trong Database
@@ -307,7 +307,7 @@ export class MatchesService {
       this.logger.warn(
         `[MATCH-RECORD] ⚠️ Không tìm thấy người chơi hợp lệ nào trong DB từ danh sách: ${JSON.stringify(dto.playerResults)}`,
       );
-      throw new BadRequestException('Không tìm thấy người chơi hợp lệ nào trong hệ thống');
+      throw new BadRequestException('No valid players found in the system');
     }
 
     // 2. Chống lưu trùng lặp (Deduplication) - ngăn việc nhiều request cùng gửi kết quả gây cộng coin 2 lần:
@@ -565,7 +565,7 @@ export class MatchesService {
 
     if (!match) {
       this.logger.warn(`[MATCH-DETAIL] ❌ Không tìm thấy trận đấu: ${matchId}`);
-      throw new NotFoundException('Không tìm thấy trận đấu');
+      throw new NotFoundException('Match not found');
     }
 
     return {

@@ -37,11 +37,11 @@ export class MatchesController {
   @Post('record')
   @Roles('game_server', 'admin', 'user')
   @ApiOperation({
-    summary: 'Ghi nhận toàn bộ kết quả trận đấu khi kết thúc (Record Match Result)',
-    description: 'Dành cho Game Server hoặc Client lưu trận đấu kèm rank, điểm số và tự động cộng coin thưởng',
+    summary: 'Record Match Result',
+    description: 'Game Server or Client saves match result with rank, score and automatic reward coins',
   })
-  @ApiResponse({ status: 201, description: 'Lưu trận đấu thành công' })
-  @ApiResponse({ status: 400, description: 'Dữ liệu không hợp lệ' })
+  @ApiResponse({ status: 201, description: 'Saved match successfully' })
+  @ApiResponse({ status: 400, description: 'Invalid data' })
   recordCompletedMatch(@Body() dto: RecordCompletedMatchDto) {
     return this.matchesService.recordCompletedMatch(dto);
   }
@@ -52,12 +52,12 @@ export class MatchesController {
   @Post()
   @Roles('game_server', 'admin')
   @ApiOperation({
-    summary: 'Tạo bản ghi trận đấu mới (Create Match Record)',
-    description: 'Dành cho Game Server hoặc Admin khởi tạo trận đấu và ghi nhận danh sách người chơi tham gia',
+    summary: 'Create Match Record',
+    description: 'Game Server or Admin initializes match and records participating players',
   })
-  @ApiResponse({ status: 201, description: 'Tạo trận đấu thành công' })
-  @ApiResponse({ status: 400, description: 'Dữ liệu không hợp lệ' })
-  @ApiResponse({ status: 404, description: 'Server hoặc Map không tồn tại' })
+  @ApiResponse({ status: 201, description: 'Match created successfully' })
+  @ApiResponse({ status: 400, description: 'Invalid data' })
+  @ApiResponse({ status: 404, description: 'Server or Map not found' })
   createMatch(@Body() dto: CreateMatchDto) {
     return this.matchesService.createMatch(dto);
   }
@@ -68,12 +68,12 @@ export class MatchesController {
   @Get('history')
   @Roles('user', 'admin', 'game_server')
   @ApiOperation({
-    summary: 'Lấy lịch sử đấu của người chơi (Get Match History)',
-    description: 'Trả về danh sách các trận đấu đã tham gia kèm rank, điểm số và coin thưởng',
+    summary: 'Get Match History',
+    description: 'Returns list of played matches with rank, score and coin rewards',
   })
   @ApiQuery({ name: 'page', required: false, example: 1 })
   @ApiQuery({ name: 'limit', required: false, example: 20 })
-  @ApiResponse({ status: 200, description: 'Lấy lịch sử đấu thành công' })
+  @ApiResponse({ status: 200, description: 'Get match history successfully' })
   getMatchHistory(
     @CurrentUser() user: any,
     @Query('page') page?: string,
@@ -92,12 +92,12 @@ export class MatchesController {
   @Post(':matchId/result')
   @Roles('game_server', 'admin')
   @ApiOperation({
-    summary: 'Nộp kết quả trận đấu và phát thưởng (Submit Match Result)',
-    description: 'Game Server gửi kết quả kết thúc trận, tự động tính coin thưởng và cộng vào ví người chơi',
+    summary: 'Submit Match Result & Distribute Rewards',
+    description: 'Game Server submits match conclusion, calculates coin rewards and credits user wallets',
   })
-  @ApiParam({ name: 'matchId', description: 'UUID của trận đấu' })
-  @ApiResponse({ status: 200, description: 'Nộp kết quả và phát thưởng thành công' })
-  @ApiResponse({ status: 404, description: 'Không tìm thấy trận đấu' })
+  @ApiParam({ name: 'matchId', description: 'Match UUID' })
+  @ApiResponse({ status: 200, description: 'Match result submitted and rewards distributed successfully' })
+  @ApiResponse({ status: 404, description: 'Match not found' })
   submitMatchResult(
     @Param('matchId') matchId: string,
     @Body() dto: SubmitMatchResultDto,

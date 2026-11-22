@@ -32,8 +32,8 @@ export class InventoryController {
 
   // 1. GET /api/inventory - Lấy toàn bộ kho đồ
   @Get()
-  @ApiOperation({ summary: 'Lấy toàn bộ kho đồ của người chơi (Get Inventory)' })
-  @ApiResponse({ status: 200, description: 'Lấy danh sách kho đồ thành công' })
+  @ApiOperation({ summary: 'Get player full inventory' })
+  @ApiResponse({ status: 200, description: 'Get inventory successfully' })
   getInventory(@CurrentUser() user: any) {
     return this.inventoryService.getInventory(user.userId);
   }
@@ -41,15 +41,15 @@ export class InventoryController {
   // 1b. GET /api/inventory/equipped - Lấy các vật phẩm đang trang bị (Get Equipped Items)
   @Get('equipped')
   @ApiOperation({
-    summary: 'Lấy các vật phẩm đang được trang bị (Get Equipped Items)',
-    description: 'Người chơi xem trang bị của mình. Game Server hoặc Admin có thể truyền ?userId=... để xem trang bị của người chơi',
+    summary: 'Get currently equipped items',
+    description: 'Player views own equipped items. Game Server or Admin can pass ?userId=... to view player equipment',
   })
   @ApiQuery({
     name: 'userId',
     required: false,
-    description: 'UUID của người chơi (dành cho Game Server hoặc Admin)',
+    description: 'Player UUID (for Game Server or Admin)',
   })
-  @ApiResponse({ status: 200, description: 'Lấy danh sách trang bị thành công' })
+  @ApiResponse({ status: 200, description: 'Get equipped items successfully' })
   getEquippedItems(
     @CurrentUser() user: any,
     @Query('userId') queryUserId?: string,
@@ -63,9 +63,9 @@ export class InventoryController {
 
   // 2. PATCH /api/inventory/equip - Trang bị vật phẩm (đặt trước :categoryId)
   @Patch('equip')
-  @ApiOperation({ summary: 'Trang bị vật phẩm trong kho đồ (Equip Item)' })
-  @ApiResponse({ status: 200, description: 'Trang bị thành công' })
-  @ApiResponse({ status: 404, description: 'Vật phẩm chưa sở hữu' })
+  @ApiOperation({ summary: 'Equip item from inventory' })
+  @ApiResponse({ status: 200, description: 'Equipped item successfully' })
+  @ApiResponse({ status: 404, description: 'Item not owned' })
   equipItem(
     @CurrentUser() user: any,
     @Body() equipItemDto: EquipItemDto,
@@ -75,9 +75,9 @@ export class InventoryController {
 
   // 3. PATCH /api/inventory/unequip - Tháo trang bị
   @Patch('unequip')
-  @ApiOperation({ summary: 'Tháo trang bị vật phẩm (Unequip Item)' })
-  @ApiResponse({ status: 200, description: 'Tháo trang bị thành công' })
-  @ApiResponse({ status: 404, description: 'Vật phẩm chưa sở hữu' })
+  @ApiOperation({ summary: 'Unequip item' })
+  @ApiResponse({ status: 200, description: 'Unequipped item successfully' })
+  @ApiResponse({ status: 404, description: 'Item not owned' })
   unequipItem(
     @CurrentUser() user: any,
     @Body() equipItemDto: EquipItemDto,
@@ -88,11 +88,11 @@ export class InventoryController {
   // 4. GET /api/inventory/{CategoryId} - Lọc theo danh mục
   @Get(':categoryId')
   @ApiOperation({
-    summary: 'Lọc kho đồ theo danh mục (Get Owned Skins/Emotes/Weapons)',
-    description: 'Truyền UUID của danh mục để lọc các vật phẩm đã sở hữu',
+    summary: 'Filter inventory by category (Get Owned Skins/Emotes/Weapons)',
+    description: 'Pass category UUID to filter owned items',
   })
-  @ApiParam({ name: 'categoryId', description: 'UUID của danh mục (Category ID)' })
-  @ApiResponse({ status: 200, description: 'Lọc danh sách kho đồ thành công' })
+  @ApiParam({ name: 'categoryId', description: 'Category UUID (Category ID)' })
+  @ApiResponse({ status: 200, description: 'Filtered inventory successfully' })
   getInventoryByCategory(
     @CurrentUser() user: any,
     @Param('categoryId') categoryId: string,

@@ -23,7 +23,7 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 
 // ==========================================
-// 1. GET /api/categories - Danh mục trong Shop
+// 1. GET /api/categories - Categories in Shop
 // ==========================================
 @ApiTags('Shop')
 @Controller('categories')
@@ -31,9 +31,9 @@ export class CategoriesController {
   constructor(private readonly shopService: ShopService) {}
 
   @Get()
-  @ApiOperation({ summary: 'Lấy danh sách danh mục vật phẩm (Get Categories)' })
-  @ApiResponse({ status: 200, description: 'Lấy danh mục thành công' })
-  @ApiQuery({ name: 'all', required: false, type: Boolean, description: 'Lấy tất cả danh mục bao gồm cả danh mục ẩn (cho Admin)' })
+  @ApiOperation({ summary: 'Get item categories' })
+  @ApiResponse({ status: 200, description: 'Get categories successfully' })
+  @ApiQuery({ name: 'all', required: false, type: Boolean, description: 'Get all categories including inactive ones (for Admin)' })
   getCategories(@Query('all') all?: string) {
     const isAll = all === 'true' || all === '1';
     return this.shopService.getCategories(isAll);
@@ -41,7 +41,7 @@ export class CategoriesController {
 }
 
 // ==========================================
-// 2. GET /api/items - Vật phẩm bán trong Shop
+// 2. GET /api/items - Items for sale in Shop
 // ==========================================
 @ApiTags('Shop')
 @Controller('items')
@@ -49,13 +49,13 @@ export class ItemsController {
   constructor(private readonly shopService: ShopService) {}
 
   @Get()
-  @ApiOperation({ summary: 'Lấy danh sách vật phẩm trong Shop (Get Shop Items)' })
-  @ApiQuery({ name: 'categoryId', required: false, type: String, description: 'Lọc theo UUID danh mục' })
-  @ApiQuery({ name: 'search', required: false, type: String, description: 'Tìm theo tên vật phẩm' })
+  @ApiOperation({ summary: 'Get items in Shop' })
+  @ApiQuery({ name: 'categoryId', required: false, type: String, description: 'Filter by category UUID' })
+  @ApiQuery({ name: 'search', required: false, type: String, description: 'Search by item name' })
   @ApiQuery({ name: 'page', required: false, example: 1 })
   @ApiQuery({ name: 'limit', required: false, example: 20 })
-  @ApiQuery({ name: 'all', required: false, type: Boolean, description: 'Lấy tất cả bao gồm vật phẩm đã ẩn (cho Admin)' })
-  @ApiResponse({ status: 200, description: 'Lấy danh sách vật phẩm thành công' })
+  @ApiQuery({ name: 'all', required: false, type: Boolean, description: 'Get all including inactive items (for Admin)' })
+  @ApiResponse({ status: 200, description: 'Get item list successfully' })
   getItems(
     @Query('categoryId') categoryId?: string,
     @Query('search') search?: string,
@@ -74,17 +74,17 @@ export class ItemsController {
   }
 
   @Get(':itemId')
-  @ApiOperation({ summary: 'Xem chi tiết vật phẩm trong Shop (Get Item Detail)' })
-  @ApiParam({ name: 'itemId', description: 'UUID của vật phẩm' })
-  @ApiResponse({ status: 200, description: 'Lấy chi tiết vật phẩm thành công' })
-  @ApiResponse({ status: 404, description: 'Vật phẩm không tồn tại hoặc ngừng bán' })
+  @ApiOperation({ summary: 'Get Shop item detail' })
+  @ApiParam({ name: 'itemId', description: 'Item UUID' })
+  @ApiResponse({ status: 200, description: 'Get item detail successfully' })
+  @ApiResponse({ status: 404, description: 'Item not found or discontinued' })
   getItemDetail(@Param('itemId') itemId: string) {
     return this.shopService.getItemDetail(itemId);
   }
 }
 
 // ==========================================
-// 3. POST /api/shop - Giao dịch mua vật phẩm
+// 3. POST /api/shop - Purchase transactions
 // ==========================================
 @ApiTags('Shop')
 @Controller('shop')
@@ -95,10 +95,10 @@ export class ShopController {
   constructor(private readonly shopService: ShopService) {}
 
   @Post('purchase')
-  @ApiOperation({ summary: 'Mua vật phẩm trong Shop bằng Coins/Gems (Purchase Item)' })
-  @ApiResponse({ status: 201, description: 'Mua vật phẩm thành công' })
-  @ApiResponse({ status: 400, description: 'Không đủ tiền hoặc đã sở hữu vật phẩm này' })
-  @ApiResponse({ status: 404, description: 'Vật phẩm không tồn tại' })
+  @ApiOperation({ summary: 'Purchase item in Shop with Coins/Gems' })
+  @ApiResponse({ status: 201, description: 'Purchased item successfully' })
+  @ApiResponse({ status: 400, description: 'Insufficient balance or already owned' })
+  @ApiResponse({ status: 404, description: 'Item not found' })
   purchaseItem(
     @CurrentUser() user: any,
     @Body() purchaseItemDto: PurchaseItemDto,
@@ -107,10 +107,10 @@ export class ShopController {
   }
 
   @Get('purchases')
-  @ApiOperation({ summary: 'Xem lịch sử mua đồ của bản thân (Get Purchase History)' })
+  @ApiOperation({ summary: 'Get personal purchase history' })
   @ApiQuery({ name: 'page', required: false, example: 1 })
   @ApiQuery({ name: 'limit', required: false, example: 20 })
-  @ApiResponse({ status: 200, description: 'Lấy lịch sử mua hàng thành công' })
+  @ApiResponse({ status: 200, description: 'Get purchase history successfully' })
   getPurchaseHistory(
     @CurrentUser() user: any,
     @Query('page') page?: string,

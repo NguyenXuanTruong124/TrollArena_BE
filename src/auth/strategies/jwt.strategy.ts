@@ -33,7 +33,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     });
 
     if (!user || (user.status && user.status.toLowerCase() === 'inactive')) {
-      throw new UnauthorizedException('Tài khoản không tồn tại hoặc đã bị vô hiệu hóa (InActive)');
+      throw new UnauthorizedException('Account not found or has been deactivated (InActive)');
     }
 
     return {

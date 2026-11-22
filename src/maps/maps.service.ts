@@ -26,7 +26,7 @@ export class MapsService {
 
     if (existing) {
       this.logger.warn(`[MAP-CREATE] ❌ Mã code bản đồ đã tồn tại: ${dto.code}`);
-      throw new BadRequestException(`Bản đồ với mã code "${dto.code}" đã tồn tại`);
+      throw new BadRequestException(`Map with code "${dto.code}" already exists`);
     }
 
     const map = await this.prisma.maps.create({
@@ -139,7 +139,7 @@ export class MapsService {
 
     if (!map) {
       this.logger.warn(`[MAP-DETAIL] ❌ Không tìm thấy bản đồ ID: ${mapId}`);
-      throw new NotFoundException(`Không tìm thấy bản đồ với ID: ${mapId}`);
+      throw new NotFoundException(`Map not found with ID: ${mapId}`);
     }
 
     return {
@@ -166,7 +166,7 @@ export class MapsService {
 
     if (!existing) {
       this.logger.warn(`[MAP-UPDATE] ❌ Không tìm thấy bản đồ ID: ${mapId}`);
-      throw new NotFoundException(`Không tìm thấy bản đồ với ID: ${mapId}`);
+      throw new NotFoundException(`Map not found with ID: ${mapId}`);
     }
 
     if (dto.code && dto.code !== existing.code) {
@@ -174,7 +174,7 @@ export class MapsService {
         where: { code: dto.code },
       });
       if (duplicateCode) {
-        throw new BadRequestException(`Mã bản đồ "${dto.code}" đã được sử dụng`);
+        throw new BadRequestException(`Map code "${dto.code}" is already in use`);
       }
     }
 
@@ -205,7 +205,7 @@ export class MapsService {
 
     if (!existing) {
       this.logger.warn(`[MAP-DELETE] ❌ Không tìm thấy bản đồ ID: ${mapId}`);
-      throw new NotFoundException(`Không tìm thấy bản đồ với ID: ${mapId}`);
+      throw new NotFoundException(`Map not found with ID: ${mapId}`);
     }
 
     // Kiểm tra xem đã có trận đấu nào diễn ra trên map này chưa
@@ -225,7 +225,7 @@ export class MapsService {
       );
 
       return {
-        message: `Bản đồ "${deactivated.name}" đã có ${matchCount} trận đấu diễn ra, nên đã được chuyển sang trạng thái vô hiệu hóa (is_active: false) để bảo toàn lịch sử dữ liệu`,
+        message: `Map "${deactivated.name}" has had ${matchCount} matches played, so it was set to inactive (is_active: false) to preserve match history`,
         map: deactivated,
       };
     }
@@ -238,7 +238,7 @@ export class MapsService {
     this.logger.log(`[MAP-DELETE] ✅ Đã xóa vĩnh viễn bản đồ ID: ${mapId}`);
 
     return {
-      message: `Đã xóa vĩnh viễn bản đồ "${existing.name}" thành công`,
+      message: `Permanently deleted map "${existing.name}" successfully`,
     };
   }
 }

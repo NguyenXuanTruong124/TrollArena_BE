@@ -137,7 +137,7 @@ export class InventoryService {
 
     if (!inventoryItem) {
       this.logger.warn(`[INVENTORY-EQUIP] ❌ User ${userId} không sở hữu vật phẩm: ${itemId}`);
-      throw new NotFoundException('Bạn chưa sở hữu vật phẩm này trong kho đồ!');
+      throw new NotFoundException('You do not own this item in your inventory!');
     }
 
     const categoryId = inventoryItem.items?.category_id;
@@ -209,7 +209,7 @@ export class InventoryService {
     this.logger.log(`[INVENTORY-EQUIP] ✅ Đã trang bị thành công món: "${result.items?.name}"`);
 
     return {
-      message: `Trang bị thành công vật phẩm "${result.items?.name}"`,
+      message: `Successfully equipped item "${result.items?.name}"`,
       item: result,
       equippedSkin: result.items?.name,
     };
@@ -232,13 +232,13 @@ export class InventoryService {
 
     if (!inventoryItem) {
       this.logger.warn(`[INVENTORY-UNEQUIP] ❌ User ${userId} không sở hữu vật phẩm: ${itemId}`);
-      throw new NotFoundException('Bạn chưa sở hữu vật phẩm này trong kho đồ!');
+      throw new NotFoundException('You do not own this item in your inventory!');
     }
 
     if (!inventoryItem.is_equipped) {
       this.logger.log(`[INVENTORY-UNEQUIP] ℹ️ Vật phẩm "${inventoryItem.items?.name}" vốn chưa được trang bị`);
       return {
-        message: 'Vật phẩm này hiện không được trang bị',
+        message: 'This item is not currently equipped',
         item: inventoryItem,
       };
     }
@@ -254,7 +254,7 @@ export class InventoryService {
     this.logger.log(`[INVENTORY-UNEQUIP] ✅ Đã tháo trang bị món: "${unequipped.items?.name}"`);
 
     return {
-      message: `Đã tháo trang bị vật phẩm "${unequipped.items?.name}" thành công`,
+      message: `Successfully unequipped item "${unequipped.items?.name}"`,
       item: unequipped,
     };
   }

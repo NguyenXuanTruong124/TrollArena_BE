@@ -2,14 +2,14 @@ import { ApiProperty } from '@nestjs/swagger';
 import { IsBoolean, IsNotEmpty, IsOptional, IsString } from 'class-validator';
 
 export class CreateCategoryDto {
-  @ApiProperty({ example: 'Skins', description: 'Tên danh mục' })
+  @ApiProperty({ example: 'Skins', description: 'Category name' })
   @IsString()
-  @IsNotEmpty({ message: 'Tên danh mục không được để trống' })
+  @IsNotEmpty({ message: 'Category name cannot be empty' })
   name: string;
 
   @ApiProperty({
-    example: 'Trang phục nhân vật',
-    description: 'Mô tả danh mục',
+    example: 'Character skins and outfits',
+    description: 'Category description',
     required: false,
   })
   @IsString()
@@ -18,7 +18,7 @@ export class CreateCategoryDto {
 
   @ApiProperty({
     example: true,
-    description: 'Trạng thái hoạt động',
+    description: 'Active status',
     required: false,
     default: true,
   })

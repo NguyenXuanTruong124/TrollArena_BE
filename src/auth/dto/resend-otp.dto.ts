@@ -9,20 +9,20 @@ export enum OtpType {
 export class ResendOtpDto {
   @ApiProperty({
     example: 'player1@gmail.com',
-    description: 'Địa chỉ Email cần gửi lại mã OTP',
+    description: 'Email address to resend OTP code',
   })
-  @IsEmail({}, { message: 'Định dạng email không hợp lệ' })
-  @IsNotEmpty({ message: 'Email không được để trống' })
+  @IsEmail({}, { message: 'Invalid email format' })
+  @IsNotEmpty({ message: 'Email cannot be empty' })
   email: string;
 
   @ApiProperty({
     example: 'register',
     enum: OtpType,
-    description: 'Mục đích gửi OTP: "register" (Đăng ký) hoặc "reset_password" (Quên mật khẩu)',
+    description: 'Purpose of OTP: "register" (Registration) or "reset_password" (Forgot Password)',
   })
   @IsEnum(OtpType, {
-    message: 'Loại OTP phải là "register" hoặc "reset_password"',
+    message: 'OTP type must be "register" or "reset_password"',
   })
-  @IsNotEmpty({ message: 'Loại OTP không được để trống' })
+  @IsNotEmpty({ message: 'OTP type cannot be empty' })
   type: OtpType;
 }

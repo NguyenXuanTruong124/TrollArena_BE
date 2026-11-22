@@ -26,7 +26,7 @@ import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 
 // =========================================================================
-// 1. Controller dành cho Admin quản lý Map (CRUD)
+// 1. Controller for Admin Map Management (CRUD)
 // =========================================================================
 @ApiTags('Map')
 @Controller('admin/maps')
@@ -37,20 +37,20 @@ export class AdminMapsController {
   constructor(private readonly mapsService: MapsService) {}
 
   @Post()
-  @ApiOperation({ summary: 'Tạo mới bản đồ (Admin Create Map)' })
-  @ApiResponse({ status: 201, description: 'Tạo bản đồ thành công' })
-  @ApiResponse({ status: 400, description: 'Mã code bản đồ đã tồn tại' })
+  @ApiOperation({ summary: 'Create Map (Admin)' })
+  @ApiResponse({ status: 201, description: 'Map created successfully' })
+  @ApiResponse({ status: 400, description: 'Map code already exists' })
   createMap(@Body() dto: CreateMapDto) {
     return this.mapsService.createMap(dto);
   }
 
   @Get()
-  @ApiOperation({ summary: 'Danh sách tất cả bản đồ (Admin Get Maps)' })
+  @ApiOperation({ summary: 'List all maps (Admin)' })
   @ApiQuery({ name: 'page', required: false, example: 1 })
   @ApiQuery({ name: 'limit', required: false, example: 20 })
-  @ApiQuery({ name: 'search', required: false, description: 'Tìm theo tên hoặc mã code' })
-  @ApiQuery({ name: 'isActive', required: false, type: Boolean, description: 'Lọc theo trạng thái hoạt động' })
-  @ApiResponse({ status: 200, description: 'Lấy danh sách bản đồ thành công' })
+  @ApiQuery({ name: 'search', required: false, description: 'Search by name or code' })
+  @ApiQuery({ name: 'isActive', required: false, type: Boolean, description: 'Filter by active status' })
+  @ApiResponse({ status: 200, description: 'Get map list successfully' })
   getMaps(
     @Query('page') page?: string,
     @Query('limit') limit?: string,
@@ -66,20 +66,20 @@ export class AdminMapsController {
   }
 
   @Get(':mapId')
-  @ApiOperation({ summary: 'Xem chi tiết bản đồ (Admin Get Map Detail)' })
-  @ApiParam({ name: 'mapId', description: 'ID số của bản đồ (Map ID)' })
-  @ApiResponse({ status: 200, description: 'Lấy chi tiết bản đồ thành công' })
-  @ApiResponse({ status: 404, description: 'Bản đồ không tồn tại' })
+  @ApiOperation({ summary: 'Get map detail (Admin)' })
+  @ApiParam({ name: 'mapId', description: 'Map numerical ID' })
+  @ApiResponse({ status: 200, description: 'Get map detail successfully' })
+  @ApiResponse({ status: 404, description: 'Map not found' })
   getMapDetail(@Param('mapId', ParseIntPipe) mapId: number) {
     return this.mapsService.getMapDetail(mapId);
   }
 
   @Patch(':mapId')
-  @ApiOperation({ summary: 'Cập nhật bản đồ (Admin Update Map)' })
-  @ApiParam({ name: 'mapId', description: 'ID số của bản đồ (Map ID)' })
-  @ApiResponse({ status: 200, description: 'Cập nhật bản đồ thành công' })
-  @ApiResponse({ status: 400, description: 'Mã code bị trùng lặp' })
-  @ApiResponse({ status: 404, description: 'Bản đồ không tồn tại' })
+  @ApiOperation({ summary: 'Update map (Admin)' })
+  @ApiParam({ name: 'mapId', description: 'Map numerical ID' })
+  @ApiResponse({ status: 200, description: 'Map updated successfully' })
+  @ApiResponse({ status: 400, description: 'Duplicate map code' })
+  @ApiResponse({ status: 404, description: 'Map not found' })
   updateMap(
     @Param('mapId', ParseIntPipe) mapId: number,
     @Body() dto: UpdateMapDto,
@@ -89,12 +89,12 @@ export class AdminMapsController {
 
   @Delete(':mapId')
   @ApiOperation({
-    summary: 'Xóa hoặc vô hiệu hóa bản đồ (Admin Delete Map)',
-    description: 'Nếu bản đồ chưa có trận đấu nào sẽ xóa vĩnh viễn; nếu đã có trận đấu sẽ tự động chuyển is_active: false để bảo toàn lịch sử',
+    summary: 'Delete or deactivate map (Admin)',
+    description: 'If matches were played, soft-deletes (is_active: false) to preserve match history; otherwise permanently deletes',
   })
-  @ApiParam({ name: 'mapId', description: 'ID số của bản đồ (Map ID)' })
-  @ApiResponse({ status: 200, description: 'Xóa hoặc vô hiệu hóa bản đồ thành công' })
-  @ApiResponse({ status: 404, description: 'Bản đồ không tồn tại' })
+  @ApiParam({ name: 'mapId', description: 'Map numerical ID' })
+  @ApiResponse({ status: 200, description: 'Deleted or deactivated map successfully' })
+  @ApiResponse({ status: 404, description: 'Map not found' })
   deleteMap(@Param('mapId', ParseIntPipe) mapId: number) {
     return this.mapsService.deleteMap(mapId);
   }

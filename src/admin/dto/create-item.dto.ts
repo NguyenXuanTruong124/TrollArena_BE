@@ -11,40 +11,40 @@ import {
 } from 'class-validator';
 
 export class CreateItemDto {
-  @ApiProperty({ example: 'Golden Troll Hammer', description: 'Tên vật phẩm' })
+  @ApiProperty({ example: 'Golden Troll Hammer', description: 'Item name' })
   @IsString()
-  @IsNotEmpty({ message: 'Tên vật phẩm không được để trống' })
+  @IsNotEmpty({ message: 'Item name cannot be empty' })
   name: string;
 
   @ApiProperty({
     example: '123e4567-e89b-12d3-a456-426614174000',
-    description: 'UUID của danh mục (category UUID)',
+    description: 'Category UUID',
     required: false,
   })
-  @IsUUID('4', { message: 'categoryId phải là định dạng UUID hợp lệ' })
+  @IsUUID('4', { message: 'categoryId must be a valid UUID format' })
   @IsOptional()
   categoryId?: string;
 
-  @ApiProperty({ example: 500, description: 'Giá tiền' })
+  @ApiProperty({ example: 500, description: 'Price' })
   @IsInt()
-  @Min(0, { message: 'Giá tiền phải lớn hơn hoặc bằng 0' })
+  @Min(0, { message: 'Price must be greater than or equal to 0' })
   price: number;
 
   @ApiProperty({
     example: 'coins',
-    description: 'Loại tiền thanh toán (coins hoặc gems)',
+    description: 'Currency type (coins or gems)',
     required: false,
     default: 'coins',
     enum: ['coins', 'gems'],
   })
   @IsString()
   @IsOptional()
-  @IsIn(['coins', 'gems'], { message: 'currencyType chỉ có thể là coins hoặc gems' })
+  @IsIn(['coins', 'gems'], { message: 'currencyType can only be coins or gems' })
   currencyType?: string;
 
   @ApiProperty({
     example: true,
-    description: 'Trạng thái mở bán',
+    description: 'Active status for sale',
     required: false,
     default: true,
   })

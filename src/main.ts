@@ -103,7 +103,7 @@ async function bootstrap() {
   let swaggerBuilder = new DocumentBuilder()
     .setTitle('TrollArena Game API')
     .setDescription(
-      'Tài liệu API hệ thống Game TrollArena (Auth, Shop, Matches, Users, Payments)',
+      'TrollArena Game System API Documentation (Auth, Shop, Matches, Users, Payments)',
     )
     .setVersion('1.0');
 

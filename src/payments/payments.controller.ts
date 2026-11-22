@@ -35,10 +35,10 @@ export class PaymentsController {
   // =========================================================================
   @Get('packages')
   @ApiOperation({
-    summary: 'Xem danh sách gói nạp Gems (Get Gem Packages)',
-    description: 'Trả về bảng giá các gói nạp Gems bằng tiền VNĐ kèm theo ưu đãi phần trăm thưởng thêm',
+    summary: 'Get Gem Packages',
+    description: 'Returns list of Gem top-up packages in VND with bonuses',
   })
-  @ApiResponse({ status: 200, description: 'Lấy danh sách gói nạp thành công' })
+  @ApiResponse({ status: 200, description: 'Get packages successfully' })
   getPackages() {
     return this.paymentsService.getGemPackages();
   }
@@ -50,11 +50,11 @@ export class PaymentsController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth('jwt')
   @ApiOperation({
-    summary: 'Tạo thanh toán nạp Gems qua VietQR PayOS (Create Payment)',
-    description: 'API trọn gói: Người chơi chọn gói nạp (vd: GEM_110) hoặc nhập số tiền tùy ý. Trả về ngay lập tức Checkout URL và mã VietQR để thanh toán',
+    summary: 'Create payment for Gems top-up via PayOS VietQR',
+    description: 'Player selects a top-up package or custom amount. Returns Checkout URL and VietQR code for payment',
   })
-  @ApiResponse({ status: 201, description: 'Khởi tạo link thanh toán PayOS thành công' })
-  @ApiResponse({ status: 400, description: 'Gói nạp hoặc số tiền không hợp lệ' })
+  @ApiResponse({ status: 201, description: 'PayOS payment link created successfully' })
+  @ApiResponse({ status: 400, description: 'Invalid top-up package or amount' })
   createPayment(@CurrentUser() user: any, @Body() dto: CreatePaymentDto) {
     return this.paymentsService.createPayment(user.userId, dto);
   }
@@ -65,12 +65,12 @@ export class PaymentsController {
   @Post('webhook')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Webhook nhận kết quả thanh toán từ PayOS (Payment Webhook)',
-    description: 'PayOS tự động gọi API này khi giao dịch VietQR hoàn tất. Hệ thống xác thực chữ ký số SHA-256 (Verify Payment) và tự động cộng Gems (Add Purchased Gem) vào ví người chơi',
+    summary: 'PayOS payment result webhook',
+    description: 'PayOS calls this webhook on transaction completion. Verifies SHA-256 signature and credits Gems into player wallet',
   })
   @ApiBody({ type: WebhookPaymentDto })
-  @ApiResponse({ status: 200, description: 'Xử lý webhook thành công' })
-  @ApiResponse({ status: 400, description: 'Chữ ký số không hợp lệ' })
+  @ApiResponse({ status: 200, description: 'Webhook processed successfully' })
+  @ApiResponse({ status: 400, description: 'Invalid signature' })
   handleWebhook(@Body() webhookBody: any) {
     return this.paymentsService.handleWebhook(webhookBody);
   }
@@ -82,12 +82,12 @@ export class PaymentsController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth('jwt')
   @ApiOperation({
-    summary: 'Lịch sử nạp tiền của người chơi (Get Payment History)',
-    description: 'Lấy danh sách các giao dịch nạp tiền của tài khoản đang đăng nhập kèm trạng thái',
+    summary: 'Get player payment history',
+    description: 'Get list of top-up transactions with status for current user',
   })
-  @ApiQuery({ name: 'page', required: false, example: 1, description: 'Trang' })
-  @ApiQuery({ name: 'limit', required: false, example: 20, description: 'Số bản ghi/trang' })
-  @ApiResponse({ status: 200, description: 'Lấy lịch sử nạp thành công' })
+  @ApiQuery({ name: 'page', required: false, example: 1, description: 'Page' })
+  @ApiQuery({ name: 'limit', required: false, example: 20, description: 'Limit' })
+  @ApiResponse({ status: 200, description: 'Get payment history successfully' })
   getPaymentHistory(
     @CurrentUser() user: any,
     @Query('page') page?: number,
