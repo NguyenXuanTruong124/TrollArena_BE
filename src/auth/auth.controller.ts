@@ -1,5 +1,6 @@
 import {
   Controller,
+  Get,
   Post,
   Patch,
   Body,
@@ -187,6 +188,18 @@ export class AuthController {
   @ApiResponse({ status: 401, description: 'Unauthorized or token expired' })
   logout(@CurrentUser() user: any) {
     return this.authService.logout(user.userId);
+  }
+
+  // 3.5 GET /api/auth/session-check
+  @Get('session-check')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth('jwt')
+  @ApiOperation({ summary: 'Check session validity for current device' })
+  @ApiResponse({ status: 200, description: 'Session is valid' })
+  @ApiResponse({ status: 401, description: 'Session terminated or invalid' })
+  sessionCheck() {
+    return { valid: true };
   }
 
   // 3.4 PATCH /api/auth/change-password

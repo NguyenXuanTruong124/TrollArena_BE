@@ -151,8 +151,14 @@ export class AuthService {
     });
 
     // 2.4 Tạo JWT Tokens và lưu refresh token
-    const tokens = await this.generateTokens(newUser.id, newUser.username, newUser.role || 'user');
-    await this.updateRefreshToken(newUser.id, tokens.refreshToken);
+    const initialTokenVersion = 1;
+    const tokens = await this.generateTokens(
+      newUser.id,
+      newUser.username,
+      newUser.role || 'user',
+      initialTokenVersion,
+    );
+    await this.updateRefreshToken(newUser.id, tokens.refreshToken, initialTokenVersion);
 
     this.logger.log(
       `[AUTH-VERIFY-OTP] 🎉 Kích hoạt tài khoản thành công! User ID: ${newUser.id} | Display: "${newUser.display_name}"`,
@@ -347,9 +353,27 @@ export class AuthService {
       throw new UnauthorizedException('Incorrect username or password');
     }
 
-    // Sinh token mới
-    const tokens = await this.generateTokens(user.id, user.username, user.role || 'user');
-    await this.updateRefreshToken(user.id, tokens.refreshToken);
+    // 1. Kiểm tra nếu tài khoản đang trong trận đấu
+    if (user.is_in_match) {
+      this.logger.warn(
+        `[AUTH-LOGIN] 🚫 Chặn đăng nhập: User "${dto.username}" đang trong trận đấu`,
+      );
+      throw new ConflictException(
+        'Account is currently in a match. Please wait until the match ends!',
+      );
+    }
+
+    // 2. Tăng token_version để vô hiệu hóa phiên của bất kỳ thiết bị nào đã đăng nhập trước đó
+    const newTokenVersion = (user.token_version ?? 0) + 1;
+
+    // Sinh token mới kèm tokenVersion
+    const tokens = await this.generateTokens(
+      user.id,
+      user.username,
+      user.role || 'user',
+      newTokenVersion,
+    );
+    await this.updateRefreshToken(user.id, tokens.refreshToken, newTokenVersion);
     await this.recordDailyLogin(user.id, ipAddress);
 
     const equippedSkin = await this.getUserEquippedSkin(user.id);
@@ -416,14 +440,27 @@ export class AuthService {
       throw new UnauthorizedException('Refresh Token has been revoked or already used');
     }
 
+    if (payload.tokenVersion !== undefined && payload.tokenVersion !== user.token_version) {
+      this.logger.warn(
+        `[AUTH-REFRESH] ❌ Phiên đăng nhập đã bị thay thế bởi thiết bị khác (Token version: ${payload.tokenVersion} vs DB: ${user.token_version}) cho user: ${user.username}`,
+      );
+      throw new UnauthorizedException('SESSION_TERMINATED: Logged in from another device');
+    }
+
     if (user.refresh_token_expires_at && user.refresh_token_expires_at < new Date()) {
       this.logger.warn(`[AUTH-REFRESH] ❌ Refresh Token trong DB đã quá hạn`);
       throw new UnauthorizedException('Refresh Token has expired');
     }
 
-    // Cấp cặp token mới
-    const tokens = await this.generateTokens(user.id, user.username, user.role || 'user');
-    await this.updateRefreshToken(user.id, tokens.refreshToken);
+    // Cấp cặp token mới giữ nguyên token_version hiện tại
+    const currentTokenVersion = user.token_version ?? 1;
+    const tokens = await this.generateTokens(
+      user.id,
+      user.username,
+      user.role || 'user',
+      currentTokenVersion,
+    );
+    await this.updateRefreshToken(user.id, tokens.refreshToken, currentTokenVersion);
 
     this.logger.log(`[AUTH-REFRESH] ✅ Làm mới Token thành công cho User: "${user.username}"`);
 
@@ -439,15 +476,21 @@ export class AuthService {
   async logout(userId: string) {
     this.logger.log(`[AUTH-LOGOUT] 🚪 Đang đăng xuất cho User ID: ${userId}`);
 
+    const user = await this.prisma.users.findUnique({
+      where: { id: userId },
+      select: { token_version: true },
+    });
+
     await this.prisma.users.update({
       where: { id: userId },
       data: {
         refresh_token: null,
         refresh_token_expires_at: null,
+        token_version: (user?.token_version ?? 0) + 1,
       },
     });
 
-    this.logger.log(`[AUTH-LOGOUT] ✅ Đã thu hồi Refresh Token và đăng xuất thành công cho User ID: ${userId}`);
+    this.logger.log(`[AUTH-LOGOUT] ✅ Đã thu hồi Refresh Token và vô hiệu hóa access token cho User ID: ${userId}`);
 
     return {
       message: 'Logout successful',
@@ -580,9 +623,15 @@ export class AuthService {
       throw new UnauthorizedException('Account has been deactivated');
     }
 
-    // Sinh token mới (hạn 30 phút theo yêu cầu)
-    const tokens = await this.generateTokens(user.id, user.username, user.role || 'user');
-    await this.updateRefreshToken(user.id, tokens.refreshToken);
+    // Sinh token mới (hạn 30 phút theo yêu cầu, tăng version phiên đăng nhập)
+    const newTokenVersion = (user.token_version ?? 0) + 1;
+    const tokens = await this.generateTokens(
+      user.id,
+      user.username,
+      user.role || 'user',
+      newTokenVersion,
+    );
+    await this.updateRefreshToken(user.id, tokens.refreshToken, newTokenVersion);
 
     this.logger.log(
       `[AUTH-SSO] ✅ Đăng nhập SSO thành công qua Web cho User "${user.username}"`,
@@ -620,8 +669,13 @@ export class AuthService {
   // =========================================================================
   // Helper: Sinh accessToken và refreshToken
   // =========================================================================
-  private async generateTokens(userId: string, username: string, role: string) {
-    const payload = { sub: userId, username, role };
+  private async generateTokens(
+    userId: string,
+    username: string,
+    role: string,
+    tokenVersion: number = 1,
+  ) {
+    const payload = { sub: userId, username, role, tokenVersion };
 
     const accessExpiryMinutes =
       this.configService.get<number>('JWT_ACCESS_EXPIRY_MINUTES', 30);
@@ -658,19 +712,28 @@ export class AuthService {
   // =========================================================================
   // Helper: Lưu refresh token vào database
   // =========================================================================
-  private async updateRefreshToken(userId: string, refreshToken: string) {
+  private async updateRefreshToken(
+    userId: string,
+    refreshToken: string,
+    tokenVersion?: number,
+  ) {
     const refreshExpiryMinutes = Number(
       this.configService.get<number>('JWT_REFRESH_EXPIRY_MINUTES', 30),
     );
     const expiresAt = new Date(Date.now() + refreshExpiryMinutes * 60 * 1000);
 
+    const updateData: any = {
+      refresh_token: refreshToken,
+      refresh_token_expires_at: expiresAt,
+      updated_at: new Date(),
+    };
+    if (tokenVersion !== undefined) {
+      updateData.token_version = tokenVersion;
+    }
+
     await this.prisma.users.update({
       where: { id: userId },
-      data: {
-        refresh_token: refreshToken,
-        refresh_token_expires_at: expiresAt,
-        updated_at: new Date(),
-      },
+      data: updateData,
     });
   }
 

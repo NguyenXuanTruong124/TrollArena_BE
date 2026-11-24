@@ -29,11 +29,16 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
         display_name: true,
         role: true,
         status: true,
+        token_version: true,
       },
     });
 
     if (!user || (user.status && user.status.toLowerCase() === 'inactive')) {
       throw new UnauthorizedException('Account not found or has been deactivated (InActive)');
+    }
+
+    if (payload.tokenVersion !== undefined && payload.tokenVersion !== user.token_version) {
+      throw new UnauthorizedException('SESSION_TERMINATED: Logged in from another device');
     }
 
     return {
