@@ -47,6 +47,32 @@ export class MatchesController {
   }
 
   // =========================================================================
+  // Đánh dấu người chơi bắt đầu vào trận (Host / Client / Server)
+  // =========================================================================
+  @Post('start')
+  @Roles('game_server', 'admin', 'user')
+  @ApiOperation({
+    summary: 'Set Players In Match',
+    description: 'Marks players as currently in a match to prevent logins from other devices',
+  })
+  setPlayersInMatch(@Body() body: { userIds: string[] }) {
+    return this.matchesService.setPlayersInMatch(body.userIds || []);
+  }
+
+  // =========================================================================
+  // Giải phóng người chơi khi thoát trận hoặc hủy phòng
+  // =========================================================================
+  @Post('clear')
+  @Roles('game_server', 'admin', 'user')
+  @ApiOperation({
+    summary: 'Clear Players In Match',
+    description: 'Clears in-match status when match cancels or player leaves',
+  })
+  clearPlayersInMatch(@Body() body: { userIds: string[] }) {
+    return this.matchesService.clearPlayersInMatch(body.userIds || []);
+  }
+
+  // =========================================================================
   // 1. POST /api/matches - Tạo trận đấu mới (Game Server)
   // =========================================================================
   @Post()

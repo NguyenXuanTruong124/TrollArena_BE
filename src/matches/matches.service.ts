@@ -97,6 +97,14 @@ export class MatchesService {
         });
       }
 
+      // Đánh dấu người chơi đang trong trận đấu
+      await tx.users.updateMany({
+        where: { id: { in: dto.players.map((p) => p.userId) } },
+        data: {
+          is_in_match: true,
+        },
+      });
+
       return newMatch;
     });
 
@@ -202,6 +210,14 @@ export class MatchesService {
         data: {
           status: dto.status || 'completed',
           end_time: new Date(),
+        },
+      });
+
+      // Giải phóng trạng thái đang trong trận cho các người chơi
+      await tx.users.updateMany({
+        where: { id: { in: dto.playerResults.map((p) => p.userId) } },
+        data: {
+          is_in_match: false,
         },
       });
     });
@@ -419,6 +435,14 @@ export class MatchesService {
           });
         }
 
+        // Giải phóng trạng thái đang trong trận cho các người chơi
+        await tx.users.updateMany({
+          where: { id: { in: resolvedPlayers.map((p) => p.resolvedUserId) } },
+          data: {
+            is_in_match: false,
+          },
+        });
+
         return newMatch;
       });
     } catch (err: any) {
@@ -586,5 +610,35 @@ export class MatchesService {
         rewardCoins: mp.reward_coins,
       })),
     };
+  }
+
+  // =========================================================================
+  // Đánh dấu người chơi bắt đầu vào trận
+  // =========================================================================
+  async setPlayersInMatch(userIds: string[]) {
+    if (!userIds || userIds.length === 0) return { success: true, count: 0 };
+    await this.prisma.users.updateMany({
+      where: { id: { in: userIds } },
+      data: {
+        is_in_match: true,
+      },
+    });
+    this.logger.log(`[MATCH-START] 🎮 Đã đặt is_in_match = true cho ${userIds.length} người chơi`);
+    return { success: true, count: userIds.length };
+  }
+
+  // =========================================================================
+  // Giải phóng trạng thái đang trong trận khi thoát trận / kết thúc
+  // =========================================================================
+  async clearPlayersInMatch(userIds: string[]) {
+    if (!userIds || userIds.length === 0) return { success: true, count: 0 };
+    await this.prisma.users.updateMany({
+      where: { id: { in: userIds } },
+      data: {
+        is_in_match: false,
+      },
+    });
+    this.logger.log(`[MATCH-END] 🏁 Đã giải phóng is_in_match = false cho ${userIds.length} người chơi`);
+    return { success: true, count: userIds.length };
   }
 }
