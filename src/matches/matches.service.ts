@@ -3,6 +3,8 @@ import {
   NotFoundException,
   BadRequestException,
   Logger,
+  OnModuleInit,
+  OnModuleDestroy,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../prisma/prisma.service';
@@ -11,14 +13,57 @@ import { SubmitMatchResultDto, PlayerResultDto } from './dto/submit-match-result
 import { RecordCompletedMatchDto } from './dto/record-completed-match.dto';
 
 @Injectable()
-export class MatchesService {
+export class MatchesService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger('MatchesService');
   private readonly recentSubmissionLocks = new Map<string, { timestamp: number; matchId: string }>();
+  private staleCleanupInterval: NodeJS.Timeout | null = null;
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly configService: ConfigService,
   ) {}
+
+  onModuleInit() {
+    // Quét ngầm mỗi 60 giây để tự động giải phóng tài khoản bị kẹt do crash / timeout
+    this.staleCleanupInterval = setInterval(() => {
+      this.autoCleanupStaleInMatchPlayers().catch((err) => {
+        this.logger.error(`[MATCH-CLEANUP] Lỗi khi quét giải phóng trận treo: ${err.message}`);
+      });
+    }, 60 * 1000);
+    this.logger.log('[MATCH-CLEANUP] ⏱️ Đã kích hoạt tiến trình quét ngầm giải phóng trận treo (chu kỳ 60s)');
+  }
+
+  onModuleDestroy() {
+    if (this.staleCleanupInterval) {
+      clearInterval(this.staleCleanupInterval);
+      this.staleCleanupInterval = null;
+    }
+  }
+
+  async autoCleanupStaleInMatchPlayers() {
+    const timeoutMinutes = parseInt(this.configService.get<string>('MATCH_TIMEOUT_MINUTES') || '10', 10);
+    const thresholdDate = new Date(Date.now() - timeoutMinutes * 60 * 1000);
+
+    const result = await this.prisma.users.updateMany({
+      where: {
+        is_in_match: true,
+        OR: [
+          { match_started_at: { lt: thresholdDate } },
+          { match_started_at: null },
+        ],
+      },
+      data: {
+        is_in_match: false,
+        match_started_at: null,
+      },
+    });
+
+    if (result.count > 0) {
+      this.logger.warn(
+        `[MATCH-CLEANUP] 🔓 Tự động giải phóng ${result.count} tài khoản bị kẹt trong trận đấu (Timeout > ${timeoutMinutes} phút)`,
+      );
+    }
+  }
 
   // =========================================================================
   // 1. POST /api/matches - Tạo bản ghi trận đấu (Create Match Record)
@@ -102,6 +147,7 @@ export class MatchesService {
         where: { id: { in: dto.players.map((p) => p.userId) } },
         data: {
           is_in_match: true,
+          match_started_at: new Date(),
         },
       });
 
@@ -218,6 +264,7 @@ export class MatchesService {
         where: { id: { in: dto.playerResults.map((p) => p.userId) } },
         data: {
           is_in_match: false,
+          match_started_at: null,
         },
       });
     });
@@ -440,6 +487,7 @@ export class MatchesService {
           where: { id: { in: resolvedPlayers.map((p) => p.resolvedUserId) } },
           data: {
             is_in_match: false,
+            match_started_at: null,
           },
         });
 
@@ -621,6 +669,7 @@ export class MatchesService {
       where: { id: { in: userIds } },
       data: {
         is_in_match: true,
+        match_started_at: new Date(),
       },
     });
     this.logger.log(`[MATCH-START] 🎮 Đã đặt is_in_match = true cho ${userIds.length} người chơi`);
@@ -636,6 +685,7 @@ export class MatchesService {
       where: { id: { in: userIds } },
       data: {
         is_in_match: false,
+        match_started_at: null,
       },
     });
     this.logger.log(`[MATCH-END] 🏁 Đã giải phóng is_in_match = false cho ${userIds.length} người chơi`);

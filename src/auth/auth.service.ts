@@ -355,12 +355,32 @@ export class AuthService {
 
     // 1. Kiểm tra nếu tài khoản đang trong trận đấu
     if (user.is_in_match) {
-      this.logger.warn(
-        `[AUTH-LOGIN] 🚫 Chặn đăng nhập: User "${dto.username}" đang trong trận đấu`,
-      );
-      throw new ConflictException(
-        'Account is currently in a match. Please wait until the match ends!',
-      );
+      // Đọc thời gian timeout từ file .env (mặc định 10 phút nếu không cấu hình)
+      const timeoutMinutes = parseInt(this.configService.get<string>('MATCH_TIMEOUT_MINUTES') || '10', 10);
+      const maxMatchDurationMs = timeoutMinutes * 60 * 1000;
+      const now = Date.now();
+      const startedAt = user.match_started_at ? new Date(user.match_started_at).getTime() : 0;
+
+      // Nếu không có thời gian bắt đầu (dữ liệu cũ bị kẹt) hoặc đã quá timeout -> Tự động giải phóng
+      if (!user.match_started_at || (now - startedAt > maxMatchDurationMs)) {
+        this.logger.warn(
+          `[AUTH-LOGIN] 🔓 Giải phóng cờ is_in_match bị kẹt cho user "${dto.username}" (Started: ${user.match_started_at ?? 'N/A'}, Timeout: ${timeoutMinutes}m).`,
+        );
+        await this.prisma.users.update({
+          where: { id: user.id },
+          data: {
+            is_in_match: false,
+            match_started_at: null,
+          },
+        });
+      } else {
+        this.logger.warn(
+          `[AUTH-LOGIN] 🚫 Chặn đăng nhập: User "${dto.username}" đang trong trận đấu`,
+        );
+        throw new ConflictException(
+          'Account is currently in a match. Please wait until the match ends!',
+        );
+      }
     }
 
     // 2. Tăng token_version để vô hiệu hóa phiên của bất kỳ thiết bị nào đã đăng nhập trước đó
