@@ -188,6 +188,7 @@ model users {
   refresh_token_expires_at DateTime?        @db.Timestamp(6)
   token_version            Int              @default(1)
   is_in_match              Boolean          @default(false)
+  match_started_at         DateTime?        @db.Timestamp(6)
   match_players            match_players[]
   payments                 payments[]
   purchases                purchases[]
