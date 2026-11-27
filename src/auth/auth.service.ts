@@ -353,8 +353,11 @@ export class AuthService {
       throw new UnauthorizedException('Incorrect username or password');
     }
 
-    // 1. Kiểm tra nếu tài khoản đang trong trận đấu
-    if (user.is_in_match) {
+    const clientType = dto.clientType || 'game';
+    const isGameClient = clientType === 'game';
+
+    // 1. Kiểm tra nếu tài khoản đang trong trận đấu (chỉ áp dụng chặn khi mở Game Client)
+    if (isGameClient && user.is_in_match) {
       // Đọc thời gian timeout từ file .env (mặc định 10 phút nếu không cấu hình)
       const timeoutMinutes = parseInt(this.configService.get<string>('MATCH_TIMEOUT_MINUTES') || '10', 10);
       const maxMatchDurationMs = timeoutMinutes * 60 * 1000;
@@ -383,23 +386,28 @@ export class AuthService {
       }
     }
 
-    // 2. Tăng token_version để vô hiệu hóa phiên của bất kỳ thiết bị nào đã đăng nhập trước đó
-    const newTokenVersion = (user.token_version ?? 0) + 1;
+    // 2. Tăng token_version CHỈ KHI là Game Client để vô hiệu hóa game client trước đó (Web không đá Game và Game không đá Web)
+    const currentTokenVersion = user.token_version ?? 1;
+    const newTokenVersion = isGameClient ? currentTokenVersion + 1 : currentTokenVersion;
 
-    // Sinh token mới kèm tokenVersion
+    // Sinh token mới kèm tokenVersion và clientType
     const tokens = await this.generateTokens(
       user.id,
       user.username,
       user.role || 'user',
       newTokenVersion,
+      clientType,
     );
-    await this.updateRefreshToken(user.id, tokens.refreshToken, newTokenVersion);
+
+    if (isGameClient) {
+      await this.updateRefreshToken(user.id, tokens.refreshToken, newTokenVersion);
+    }
     await this.recordDailyLogin(user.id, ipAddress);
 
     const equippedSkin = await this.getUserEquippedSkin(user.id);
 
     this.logger.log(
-      `[AUTH-LOGIN] ✅ Đăng nhập thành công! User: "${user.username}" | Role: [${user.role}] | Skin: [${equippedSkin}] | Coins: ${user.wallets?.coins ?? 0}`,
+      `[AUTH-LOGIN] ✅ Đăng nhập thành công! User: "${user.username}" | Platform: [${clientType}] | Role: [${user.role}] | Skin: [${equippedSkin}] | Coins: ${user.wallets?.coins ?? 0}`,
     );
 
     return {
@@ -455,34 +463,43 @@ export class AuthService {
       throw new UnauthorizedException('Your account has been deactivated (InActive)');
     }
 
-    if (user.refresh_token !== dto.refreshToken) {
-      this.logger.warn(`[AUTH-REFRESH] ❌ Refresh Token không khớp trong DB của user: ${user.username}`);
-      throw new UnauthorizedException('Refresh Token has been revoked or already used');
+    const clientType = payload.clientType || 'game';
+    const isGameClient = clientType === 'game';
+
+    if (isGameClient) {
+      if (user.refresh_token !== dto.refreshToken) {
+        this.logger.warn(`[AUTH-REFRESH] ❌ Refresh Token không khớp trong DB của user: ${user.username}`);
+        throw new UnauthorizedException('Refresh Token has been revoked or already used');
+      }
+
+      if (payload.tokenVersion !== undefined && payload.tokenVersion !== user.token_version) {
+        this.logger.warn(
+          `[AUTH-REFRESH] ❌ Phiên đăng nhập đã bị thay thế bởi thiết bị khác (Token version: ${payload.tokenVersion} vs DB: ${user.token_version}) cho user: ${user.username}`,
+        );
+        throw new UnauthorizedException('SESSION_TERMINATED: Logged in from another device');
+      }
+
+      if (user.refresh_token_expires_at && user.refresh_token_expires_at < new Date()) {
+        this.logger.warn(`[AUTH-REFRESH] ❌ Refresh Token trong DB đã quá hạn`);
+        throw new UnauthorizedException('Refresh Token has expired');
+      }
     }
 
-    if (payload.tokenVersion !== undefined && payload.tokenVersion !== user.token_version) {
-      this.logger.warn(
-        `[AUTH-REFRESH] ❌ Phiên đăng nhập đã bị thay thế bởi thiết bị khác (Token version: ${payload.tokenVersion} vs DB: ${user.token_version}) cho user: ${user.username}`,
-      );
-      throw new UnauthorizedException('SESSION_TERMINATED: Logged in from another device');
-    }
-
-    if (user.refresh_token_expires_at && user.refresh_token_expires_at < new Date()) {
-      this.logger.warn(`[AUTH-REFRESH] ❌ Refresh Token trong DB đã quá hạn`);
-      throw new UnauthorizedException('Refresh Token has expired');
-    }
-
-    // Cấp cặp token mới giữ nguyên token_version hiện tại
+    // Cấp cặp token mới giữ nguyên token_version hiện tại và clientType
     const currentTokenVersion = user.token_version ?? 1;
     const tokens = await this.generateTokens(
       user.id,
       user.username,
       user.role || 'user',
       currentTokenVersion,
+      clientType,
     );
-    await this.updateRefreshToken(user.id, tokens.refreshToken, currentTokenVersion);
 
-    this.logger.log(`[AUTH-REFRESH] ✅ Làm mới Token thành công cho User: "${user.username}"`);
+    if (isGameClient) {
+      await this.updateRefreshToken(user.id, tokens.refreshToken, currentTokenVersion);
+    }
+
+    this.logger.log(`[AUTH-REFRESH] ✅ Làm mới Token thành công cho User: "${user.username}" (Platform: ${clientType})`);
 
     return {
       message: 'Token refreshed successfully',
@@ -493,9 +510,23 @@ export class AuthService {
   // =========================================================================
   // 8. Đăng xuất
   // =========================================================================
-  async logout(userId: string) {
-    this.logger.log(`[AUTH-LOGOUT] 🚪 Đang đăng xuất cho User ID: ${userId}`);
+  async logout(userId: string, clientType: string = 'game') {
+    this.logger.log(
+      `[AUTH-LOGOUT] 🚪 Đang đăng xuất cho User ID: ${userId} (Platform: ${clientType})`,
+    );
 
+    // Nếu đăng xuất từ Web (nạp tiền / portal):
+    // Chỉ đóng phiên trên Web, giữ nguyên token_version và refresh_token của Game Client
+    if (clientType === 'web') {
+      this.logger.log(
+        `[AUTH-LOGOUT] ✅ Đăng xuất Web thành công cho User ID: ${userId} (Giữ nguyên phiên Game Client)`,
+      );
+      return {
+        message: 'Web logout successful',
+      };
+    }
+
+    // Nếu đăng xuất từ Game Client: Thu hồi refresh_token và tăng token_version
     const user = await this.prisma.users.findUnique({
       where: { id: userId },
       select: { token_version: true },
@@ -510,7 +541,9 @@ export class AuthService {
       },
     });
 
-    this.logger.log(`[AUTH-LOGOUT] ✅ Đã thu hồi Refresh Token và vô hiệu hóa access token cho User ID: ${userId}`);
+    this.logger.log(
+      `[AUTH-LOGOUT] ✅ Đã thu hồi Refresh Token và vô hiệu hóa access token Game cho User ID: ${userId}`,
+    );
 
     return {
       message: 'Logout successful',
@@ -643,18 +676,19 @@ export class AuthService {
       throw new UnauthorizedException('Account has been deactivated');
     }
 
-    // Sinh token mới (hạn 30 phút theo yêu cầu, tăng version phiên đăng nhập)
-    const newTokenVersion = (user.token_version ?? 0) + 1;
+    // Sinh token mới cho Web SSO (kế thừa token_version hiện tại, không tăng version để tránh đá Game Client)
+    const currentTokenVersion = user.token_version ?? 1;
     const tokens = await this.generateTokens(
       user.id,
       user.username,
       user.role || 'user',
-      newTokenVersion,
+      currentTokenVersion,
+      'web',
     );
-    await this.updateRefreshToken(user.id, tokens.refreshToken, newTokenVersion);
+    // Lưu ý: Không ghi đè user.refresh_token trong DB để tránh làm vô hiệu hóa refresh token của Game Client
 
     this.logger.log(
-      `[AUTH-SSO] ✅ Đăng nhập SSO thành công qua Web cho User "${user.username}"`,
+      `[AUTH-SSO] ✅ Đăng nhập SSO thành công qua Web cho User "${user.username}" (Token Version: ${currentTokenVersion})`,
     );
 
     const equippedSkin = await this.getUserEquippedSkin(user.id);
@@ -694,8 +728,9 @@ export class AuthService {
     username: string,
     role: string,
     tokenVersion: number = 1,
+    clientType: string = 'game',
   ) {
-    const payload = { sub: userId, username, role, tokenVersion };
+    const payload = { sub: userId, username, role, tokenVersion, clientType };
 
     const accessExpiryMinutes =
       this.configService.get<number>('JWT_ACCESS_EXPIRY_MINUTES', 30);

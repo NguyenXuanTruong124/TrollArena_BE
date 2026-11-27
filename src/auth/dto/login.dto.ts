@@ -1,6 +1,7 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsNotEmpty,
+  IsOptional,
   IsString,
   MaxLength,
   Matches,
@@ -25,4 +26,13 @@ export class LoginDto {
   @IsString()
   @IsNotEmpty({ message: 'Password cannot be empty' })
   password: string;
+
+  @ApiPropertyOptional({
+    example: 'game',
+    description: 'Client platform type (game | web). Default: game',
+    default: 'game',
+  })
+  @IsOptional()
+  @IsString()
+  clientType?: string;
 }
