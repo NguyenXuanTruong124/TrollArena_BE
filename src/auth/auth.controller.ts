@@ -187,7 +187,7 @@ export class AuthController {
   @ApiResponse({ status: 200, description: 'Logout successful' })
   @ApiResponse({ status: 401, description: 'Unauthorized or token expired' })
   logout(@CurrentUser() user: any) {
-    return this.authService.logout(user.userId);
+    return this.authService.logout(user.userId, user.clientType);
   }
 
   // 3.5 GET /api/auth/session-check
