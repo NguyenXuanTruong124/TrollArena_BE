@@ -280,6 +280,18 @@ export class MatchesService implements OnModuleInit, OnModuleDestroy {
   }
 
   // =========================================================================
+  // Lấy cấu hình phần thưởng coin từ file .env (Rewards Config)
+  // =========================================================================
+  getRewardsConfig() {
+    return {
+      rank1: Number(this.configService.get('MATCH_REWARD_RANK_1', 100)),
+      rank2: Number(this.configService.get('MATCH_REWARD_RANK_2', 50)),
+      rank3: Number(this.configService.get('MATCH_REWARD_RANK_3', 30)),
+      rankDefault: Number(this.configService.get('MATCH_REWARD_RANK_DEFAULT', 10)),
+    };
+  }
+
+  // =========================================================================
   // Internal Service: Calculate Match Reward (Tính toán phần thưởng)
   // =========================================================================
   calculateMatchReward(playerResult: PlayerResultDto): number {

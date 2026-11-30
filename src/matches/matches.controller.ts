@@ -23,6 +23,7 @@ import { ServerOrJwtAuthGuard } from '../auth/guards/server-or-jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { Public } from '../auth/decorators/public.decorator';
 
 @ApiTags('Match')
 @Controller('matches')
@@ -30,6 +31,20 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 @ApiBearerAuth('jwt')
 export class MatchesController {
   constructor(private readonly matchesService: MatchesService) {}
+
+  // =========================================================================
+  // Lấy cấu hình phần thưởng coin theo thứ hạng (Đọc động từ file .env)
+  // =========================================================================
+  @Public()
+  @Get('rewards-config')
+  @ApiOperation({
+    summary: 'Get Match Rewards Configuration',
+    description: 'Returns coin reward amounts for Rank 1, 2, 3 and default from .env file',
+  })
+  @ApiResponse({ status: 200, description: 'Get rewards config successfully' })
+  getRewardsConfig() {
+    return this.matchesService.getRewardsConfig();
+  }
 
   // =========================================================================
   // Ghi nhận toàn bộ kết quả trận đấu khi kết thúc (Game Server hoặc Client)
