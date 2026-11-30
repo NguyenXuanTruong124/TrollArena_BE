@@ -283,8 +283,8 @@ export class MatchesService implements OnModuleInit, OnModuleDestroy {
   // Internal Service: Calculate Match Reward (Tính toán phần thưởng)
   // =========================================================================
   calculateMatchReward(playerResult: PlayerResultDto): number {
-    // Nếu Game Server đã chỉ định sẵn rewardCoins thì dùng giá trị đó
-    if (playerResult.rewardCoins !== undefined && playerResult.rewardCoins !== null) {
+    // Nếu Game Server đã chỉ định sẵn rewardCoins hợp lệ (>= 0, ví dụ 0 coin cho người out) thì dùng giá trị đó
+    if (playerResult.rewardCoins !== undefined && playerResult.rewardCoins !== null && playerResult.rewardCoins >= 0) {
       return playerResult.rewardCoins;
     }
 
@@ -353,6 +353,7 @@ export class MatchesService implements OnModuleInit, OnModuleDestroy {
           userId: user.id,
           score: p.score ?? 0,
           rank: p.rank ?? 1,
+          rewardCoins: p.rewardCoins,
         });
 
         resolvedPlayers.push({
@@ -470,16 +471,18 @@ export class MatchesService implements OnModuleInit, OnModuleDestroy {
             },
           });
 
-          // Tự động cộng coin vào ví người chơi
-          await tx.wallets.upsert({
-            where: { user_id: p.resolvedUserId },
-            update: { coins: { increment: p.rewardCoins } },
-            create: {
-              user_id: p.resolvedUserId,
-              coins: p.rewardCoins,
-              gems: 0,
-            },
-          });
+          // Tự động cộng coin vào ví người chơi nếu có thưởng coin (người out nhận 0 coin)
+          if (p.rewardCoins > 0) {
+            await tx.wallets.upsert({
+              where: { user_id: p.resolvedUserId },
+              update: { coins: { increment: p.rewardCoins } },
+              create: {
+                user_id: p.resolvedUserId,
+                coins: p.rewardCoins,
+                gems: 0,
+              },
+            });
+          }
         }
 
         // Giải phóng trạng thái đang trong trận cho các người chơi
@@ -533,11 +536,18 @@ export class MatchesService implements OnModuleInit, OnModuleDestroy {
         where: { user_id: userId },
         skip,
         take: limit,
-        orderBy: {
-          matches: {
-            start_time: 'desc',
+        orderBy: [
+          {
+            matches: {
+              end_time: 'desc',
+            },
           },
-        },
+          {
+            matches: {
+              start_time: 'desc',
+            },
+          },
+        ],
         include: {
           matches: {
             include: {
