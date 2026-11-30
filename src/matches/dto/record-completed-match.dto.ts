@@ -25,6 +25,11 @@ export class RecordPlayerResultDto {
   @ApiProperty({ description: 'Rank in match (#1 -> #4)', example: 1 })
   @IsInt()
   rank: number;
+
+  @ApiPropertyOptional({ description: 'Reward Coins amount override (if 0 e.g. player left early, receives 0 coins)', example: 0 })
+  @IsOptional()
+  @IsInt()
+  rewardCoins?: number;
 }
 
 export class RecordCompletedMatchDto {
