@@ -95,17 +95,6 @@ export class MatchesService implements OnModuleInit, OnModuleDestroy {
       }
     }
 
-    // Kiểm tra tính hợp lệ của game_servers nếu có truyền
-    if (dto.serverId) {
-      const server = await this.prisma.game_servers.findUnique({
-        where: { id: dto.serverId },
-      });
-      if (!server) {
-        this.logger.warn(`[MATCH-CREATE] ❌ Server ID không tồn tại: ${dto.serverId}`);
-        throw new NotFoundException('Game Server not found');
-      }
-    }
-
     // Kiểm tra map nếu có truyền
     if (dto.mapId) {
       const map = await this.prisma.maps.findUnique({
@@ -121,7 +110,6 @@ export class MatchesService implements OnModuleInit, OnModuleDestroy {
     const match = await this.prisma.$transaction(async (tx) => {
       const newMatch = await tx.matches.create({
         data: {
-          server_id: dto.serverId,
           map_id: dto.mapId,
           game_mode: dto.gameMode || 'battle_royale',
           status: 'playing',
@@ -462,7 +450,6 @@ export class MatchesService implements OnModuleInit, OnModuleDestroy {
         const newMatch = await tx.matches.create({
           data: {
             session_id: dto.sessionId || undefined,
-            server_id: dto.serverId,
             map_id: dto.mapId,
             game_mode: dto.gameMode || 'FFA',
             status: 'completed',
@@ -570,13 +557,6 @@ export class MatchesService implements OnModuleInit, OnModuleDestroy {
                   code: true,
                 },
               },
-              game_servers: {
-                select: {
-                  id: true,
-                  region: true,
-                  server_version: true,
-                },
-              },
               match_players: {
                 orderBy: { rank: 'asc' },
                 include: {
@@ -604,7 +584,6 @@ export class MatchesService implements OnModuleInit, OnModuleDestroy {
       startTime: mp.matches?.start_time,
       endTime: mp.matches?.end_time,
       map: mp.matches?.maps,
-      server: mp.matches?.game_servers,
       myResult: {
         team: mp.team,
         score: mp.score,
@@ -641,7 +620,6 @@ export class MatchesService implements OnModuleInit, OnModuleDestroy {
       where: { id: matchId },
       include: {
         maps: true,
-        game_servers: true,
         match_players: {
           orderBy: { rank: 'asc' },
           include: {
@@ -669,7 +647,6 @@ export class MatchesService implements OnModuleInit, OnModuleDestroy {
       startTime: match.start_time,
       endTime: match.end_time,
       map: match.maps,
-      server: match.game_servers,
       players: match.match_players.map((mp) => ({
         userId: mp.user_id,
         username: mp.users?.username,

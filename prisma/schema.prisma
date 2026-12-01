@@ -49,20 +49,6 @@ model categories {
 }
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
-model game_servers {
-  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  ip_address      String    @db.VarChar
-  port            Int
-  region          String?   @default("asia") @db.VarChar
-  server_version  String    @db.VarChar
-  status          String?   @default("online") @db.VarChar
-  current_players Int?      @default(0)
-  max_players     Int?      @default(4)
-  last_heartbeat  DateTime? @default(now()) @db.Timestamp(6)
-  matches         matches[]
-}
-
-/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 /// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
 model items {
   id             String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -109,7 +95,6 @@ model match_players {
 model matches {
   id            String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   session_id    String?         @unique @db.VarChar
-  server_id     String?         @db.Uuid
   map_id        Int?
   game_mode     String?         @db.VarChar
   status        String?         @default("playing") @db.VarChar
@@ -117,7 +102,6 @@ model matches {
   end_time      DateTime?       @default(now()) @db.Timestamp(6)
   match_players match_players[]
   maps          maps?           @relation(fields: [map_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  game_servers  game_servers?   @relation(fields: [server_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 }
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments

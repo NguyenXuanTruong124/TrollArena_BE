@@ -53,11 +53,6 @@ export class RecordCompletedMatchDto {
   @IsInt()
   mapId?: number;
 
-  @ApiPropertyOptional({ description: 'Dedicated Game Server ID if available' })
-  @IsOptional()
-  @IsString()
-  serverId?: string;
-
   @ApiPropertyOptional({ description: 'Match start timestamp' })
   @IsOptional()
   startTime?: Date;
