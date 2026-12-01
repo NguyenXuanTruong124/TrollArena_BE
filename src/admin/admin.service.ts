@@ -475,7 +475,6 @@ export class AdminService {
         ],
         include: {
           maps: true,
-          game_servers: true,
           match_players: {
             include: {
               users: {

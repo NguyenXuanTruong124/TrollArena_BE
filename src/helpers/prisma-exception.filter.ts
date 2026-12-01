@@ -36,8 +36,6 @@ export class PrismaExceptionFilter implements ExceptionFilter {
         const fieldName = String(exception.meta?.field_name || '');
         if (fieldName.includes('category_id') || exception.message.includes('items_category_id_fkey')) {
           message = 'Category not found (categoryId does not exist)';
-        } else if (fieldName.includes('server_id') || exception.message.includes('server_id_fkey')) {
-          message = 'Game server not found (gameServerId does not exist)';
         } else if (fieldName.includes('map_id') || exception.message.includes('map_id_fkey')) {
           message = 'Map not found (mapId does not exist)';
         } else if (fieldName.includes('user_id') || exception.message.includes('user_id_fkey')) {

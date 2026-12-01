@@ -32,15 +32,6 @@ export class MatchPlayerDto {
 
 export class CreateMatchDto {
   @ApiProperty({
-    example: '123e4567-e89b-12d3-a456-426614174000',
-    description: 'Game server UUID (game_servers)',
-    required: false,
-  })
-  @IsUUID('4', { message: 'serverId must be a valid UUID format' })
-  @IsOptional()
-  serverId?: string;
-
-  @ApiProperty({
     example: 1,
     description: 'Match map ID (maps)',
     required: false,

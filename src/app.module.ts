@@ -10,7 +10,6 @@ import { ShopModule } from './shop/shop.module';
 import { InventoryModule } from './inventory/inventory.module';
 import { MatchesModule } from './matches/matches.module';
 import { MapsModule } from './maps/maps.module';
-import { GameServersModule } from './game-servers/game-servers.module';
 import { AppVersionsModule } from './app-versions/app-versions.module';
 import { CurrencyModule } from './currency/currency.module';
 import { PaymentsModule } from './payments/payments.module';
@@ -36,7 +35,6 @@ import { ServerManagerModule } from './server-manager/server-manager.module';
     InventoryModule,
     MatchesModule,
     MapsModule,
-    GameServersModule,
     AppVersionsModule,
     CurrencyModule,
     PaymentsModule,
