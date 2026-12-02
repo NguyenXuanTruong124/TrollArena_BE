@@ -525,25 +525,38 @@ export class MatchesService implements OnModuleInit, OnModuleDestroy {
   // 3. GET /api/matches/history - Lịch sử đấu của người chơi
   // =========================================================================
   async getMatchHistory(userId: string, page = 1, limit = 20) {
-    this.logger.log(`[MATCH-HISTORY] 📜 Lấy lịch sử trận đấu cho User ID: ${userId}`);
+    this.logger.log(`[MATCH-HISTORY] 📜 Lấy lịch sử trận đấu (3 ngày gần nhất) cho User ID: ${userId}`);
 
-    const skip = (page - 1) * limit;
+    const safePage = Number.isFinite(page) && page >= 1 ? Math.floor(page) : 1;
+    const safeLimit = Number.isFinite(limit) && limit >= 1 ? Math.floor(limit) : 20;
+    const skip = (safePage - 1) * safeLimit;
+    const threeDaysAgo = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000);
+
+    const where = {
+      user_id: userId,
+      matches: {
+        OR: [
+          { end_time: { gte: threeDaysAgo } },
+          { end_time: null, start_time: { gte: threeDaysAgo } },
+        ],
+      },
+    };
 
     const [total, matchPlayers] = await Promise.all([
-      this.prisma.match_players.count({ where: { user_id: userId } }),
+      this.prisma.match_players.count({ where }),
       this.prisma.match_players.findMany({
-        where: { user_id: userId },
+        where,
         skip,
-        take: limit,
+        take: safeLimit,
         orderBy: [
           {
             matches: {
-              end_time: 'desc',
+              end_time: { sort: 'desc', nulls: 'last' },
             },
           },
           {
             matches: {
-              start_time: 'desc',
+              start_time: { sort: 'desc', nulls: 'last' },
             },
           },
         ],
@@ -603,9 +616,9 @@ export class MatchesService implements OnModuleInit, OnModuleDestroy {
 
     return {
       total,
-      page,
-      limit,
-      totalPages: Math.ceil(total / limit),
+      page: safePage,
+      limit: safeLimit,
+      totalPages: Math.ceil(total / safeLimit),
       data: formattedData,
     };
   }
