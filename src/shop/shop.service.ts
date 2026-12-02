@@ -260,7 +260,16 @@ export class ShopService {
         include: {
           purchase_items: {
             include: {
-              items: true,
+              items: {
+                include: {
+                  categories: {
+                    select: {
+                      id: true,
+                      name: true,
+                    },
+                  },
+                },
+              },
             },
           },
         },

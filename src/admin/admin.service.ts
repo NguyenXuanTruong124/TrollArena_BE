@@ -433,6 +433,101 @@ export class AdminService {
     };
   }
 
+  // 9b. GET /api/admin/purchases - Lịch sử mua vật phẩm Shop toàn hệ thống
+  async getShopPurchases(
+    page = 1,
+    limit = 20,
+    search?: string,
+    currency?: string,
+    userId?: string,
+    sortBy = 'purchased_at',
+    sortOrder: 'asc' | 'desc' = 'desc',
+  ) {
+    this.logger.log(
+      `[ADMIN-PURCHASES] 🛍️ Lấy lịch sử mua Shop (Page: ${page}, Limit: ${limit}, Search: "${search || ''}", Currency: "${currency || ''}", UserId: "${userId || ''}", Sort: ${sortBy} ${sortOrder})`,
+    );
+
+    const safePage = Math.max(1, Number(page) || 1);
+    const safeLimit = Math.min(100, Math.max(1, Number(limit) || 20));
+    const skip = (safePage - 1) * safeLimit;
+    const where: any = {};
+
+    if (userId && userId.trim()) {
+      where.user_id = userId.trim();
+    }
+
+    if (currency && currency !== 'all') {
+      where.currency_used = { equals: currency.trim(), mode: 'insensitive' };
+    }
+
+    if (search && search.trim()) {
+      const s = search.trim();
+      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
+      const orConditions: any[] = [
+        { users: { username: { contains: s, mode: 'insensitive' } } },
+        { users: { display_name: { contains: s, mode: 'insensitive' } } },
+        { purchase_items: { some: { items: { name: { contains: s, mode: 'insensitive' } } } } },
+      ];
+      if (isUuid) {
+        orConditions.push({ id: s });
+        orConditions.push({ user_id: s });
+      }
+      where.OR = orConditions;
+    }
+
+    const dir: 'asc' | 'desc' = sortOrder === 'asc' ? 'asc' : 'desc';
+    let orderBy: any = { purchased_at: dir };
+    if (sortBy === 'user') {
+      orderBy = [{ users: { username: dir } }, { purchased_at: 'desc' }];
+    } else if (sortBy === 'total_price') {
+      orderBy = [{ total_price: dir }, { purchased_at: 'desc' }];
+    }
+
+    const [total, purchases] = await Promise.all([
+      this.prisma.purchases.count({ where }),
+      this.prisma.purchases.findMany({
+        where,
+        skip,
+        take: safeLimit,
+        orderBy,
+        include: {
+          users: {
+            select: {
+              id: true,
+              username: true,
+              display_name: true,
+              email: true,
+            },
+          },
+          purchase_items: {
+            include: {
+              items: {
+                include: {
+                  categories: {
+                    select: {
+                      id: true,
+                      name: true,
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      }),
+    ]);
+
+    this.logger.log(`[ADMIN-PURCHASES] ✅ Tìm thấy ${purchases.length}/${total} đơn mua vật phẩm`);
+
+    return {
+      total,
+      page: safePage,
+      limit: safeLimit,
+      totalPages: Math.ceil(total / safeLimit),
+      data: purchases,
+    };
+  }
+
   // 10. GET /api/admin/matches - Lịch sử trận đấu
   async getMatchHistory(page = 1, limit = 20, search?: string, status?: string, order: 'desc' | 'asc' = 'desc') {
     this.logger.log(`[ADMIN-MATCHES] 🏆 Lấy lịch sử các trận đấu (Page: ${page}, Limit: ${limit}, Order: ${order})`);

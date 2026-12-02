@@ -158,6 +158,37 @@ export class AdminController {
     );
   }
 
+  // 9b. GET /api/admin/purchases - Admin Get Shop Purchase History
+  @Get('purchases')
+  @ApiOperation({ summary: 'Get shop cosmetic purchase history across all users (Admin)' })
+  @ApiQuery({ name: 'page', required: false, example: 1 })
+  @ApiQuery({ name: 'limit', required: false, example: 20 })
+  @ApiQuery({ name: 'search', required: false, description: 'Search by username, display name, item name or order ID' })
+  @ApiQuery({ name: 'currency', required: false, description: 'Filter by currency (coins | gems)' })
+  @ApiQuery({ name: 'userId', required: false, description: 'Filter by specific user UUID' })
+  @ApiQuery({ name: 'sortBy', required: false, description: 'Sort field (purchased_at | user | total_price)' })
+  @ApiQuery({ name: 'sortOrder', required: false, description: 'Sort direction (asc | desc)' })
+  @ApiResponse({ status: 200, description: 'Get shop purchases successfully' })
+  getShopPurchases(
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+    @Query('search') search?: string,
+    @Query('currency') currency?: string,
+    @Query('userId') userId?: string,
+    @Query('sortBy') sortBy?: string,
+    @Query('sortOrder') sortOrder?: 'asc' | 'desc',
+  ) {
+    return this.adminService.getShopPurchases(
+      page ? Number(page) : 1,
+      limit ? Number(limit) : 20,
+      search,
+      currency,
+      userId,
+      sortBy,
+      sortOrder === 'asc' ? 'asc' : 'desc',
+    );
+  }
+
   // 10. GET /api/admin/matches - Admin Get Match History
   @Get('matches')
   @ApiOperation({ summary: 'Get match history (Admin Get Match History)' })
