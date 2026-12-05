@@ -201,9 +201,13 @@ export class MatchesService implements OnModuleInit, OnModuleDestroy {
     // Thực hiện cập nhật toàn bộ trong Transaction Atomic
     await this.prisma.$transaction(async (tx) => {
       // Cập nhật từng người chơi (Save Match Player Result & Calculate Match Reward)
+      const is2v2Draw =
+        (existingMatch.game_mode || '').toUpperCase() === '2V2' &&
+        !dto.playerResults.some((item) => (item.rank ?? 0) === 1);
+
       for (const p of dto.playerResults) {
         // Tính toán tiền thưởng
-        const rewardCoins = this.calculateMatchReward(p);
+        const rewardCoins = this.calculateMatchReward(p, existingMatch.game_mode, is2v2Draw);
         calculatedRewards.push({ userId: p.userId, rewardCoins });
 
         // 1. Cập nhật kết quả chi tiết người chơi (Save Match Player Result)
@@ -276,19 +280,38 @@ export class MatchesService implements OnModuleInit, OnModuleDestroy {
       rank2: Number(this.configService.get('MATCH_REWARD_RANK_2', 50)),
       rank3: Number(this.configService.get('MATCH_REWARD_RANK_3', 30)),
       rankDefault: Number(this.configService.get('MATCH_REWARD_RANK_DEFAULT', 10)),
+      twoVsTwoWin: Number(this.configService.get('MATCH_2V2_REWARD_WIN', 100)),
+      twoVsTwoDraw: Number(this.configService.get('MATCH_2V2_REWARD_DRAW', 50)),
+      twoVsTwoLose: Number(this.configService.get('MATCH_2V2_REWARD_LOSE', 50)),
     };
   }
 
   // =========================================================================
   // Internal Service: Calculate Match Reward (Tính toán phần thưởng)
   // =========================================================================
-  calculateMatchReward(playerResult: PlayerResultDto): number {
+  calculateMatchReward(
+    playerResult: PlayerResultDto,
+    gameMode?: string | null,
+    is2v2Draw = false,
+  ): number {
     // Nếu Game Server đã chỉ định sẵn rewardCoins hợp lệ (>= 0, ví dụ 0 coin cho người out) thì dùng giá trị đó
     if (playerResult.rewardCoins !== undefined && playerResult.rewardCoins !== null && playerResult.rewardCoins >= 0) {
       return playerResult.rewardCoins;
     }
 
-    // Đọc cấu hình thưởng coin từ file .env (có giá trị mặc định an toàn)
+    // Chế độ 2V2: đọc cấu hình riêng từ .env (Thắng / Hòa / Thua)
+    if ((gameMode || '').toUpperCase() === '2V2') {
+      const twoVsTwoWin = Number(this.configService.get('MATCH_2V2_REWARD_WIN', 100));
+      const twoVsTwoDraw = Number(this.configService.get('MATCH_2V2_REWARD_DRAW', 50));
+      const twoVsTwoLose = Number(this.configService.get('MATCH_2V2_REWARD_LOSE', 50));
+
+      if (is2v2Draw) {
+        return twoVsTwoDraw;
+      }
+      return playerResult.rank === 1 ? twoVsTwoWin : twoVsTwoLose;
+    }
+
+    // Đọc cấu hình thưởng coin FFA từ file .env (có giá trị mặc định an toàn)
     const rank1Coins = Number(this.configService.get('MATCH_REWARD_RANK_1', 100));
     const rank2Coins = Number(this.configService.get('MATCH_REWARD_RANK_2', 50));
     const rank3Coins = Number(this.configService.get('MATCH_REWARD_RANK_3', 30));
@@ -328,6 +351,10 @@ export class MatchesService implements OnModuleInit, OnModuleDestroy {
       rewardCoins: number;
     }> = [];
 
+    const is2v2Draw =
+      (dto.gameMode || 'FFA').toUpperCase() === '2V2' &&
+      !dto.playerResults.some((item) => (item.rank ?? 0) === 1);
+
     for (const p of dto.playerResults) {
       let user: any = null;
       const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(p.userId);
@@ -349,12 +376,16 @@ export class MatchesService implements OnModuleInit, OnModuleDestroy {
 
       if (user) {
         // Tính coin thưởng thông qua hàm tập trung calculateMatchReward
-        const rewardCoins = this.calculateMatchReward({
-          userId: user.id,
-          score: p.score ?? 0,
-          rank: p.rank ?? 1,
-          rewardCoins: p.rewardCoins,
-        });
+        const rewardCoins = this.calculateMatchReward(
+          {
+            userId: user.id,
+            score: p.score ?? 0,
+            rank: p.rank ?? 1,
+            rewardCoins: p.rewardCoins,
+          },
+          dto.gameMode || 'FFA',
+          is2v2Draw,
+        );
 
         resolvedPlayers.push({
           resolvedUserId: user.id,
