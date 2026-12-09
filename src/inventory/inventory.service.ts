@@ -117,6 +117,63 @@ export class InventoryService {
   async equipItem(userId: string, itemId: string) {
     this.logger.log(`[INVENTORY-EQUIP] ⚔️ User ${userId} muốn trang bị vật phẩm: ${itemId}`);
 
+    // 0. Trường hợp đặc biệt: Trang bị lại skin nhân vật mặc định (reiny_default)
+    if (itemId && itemId.trim().toLowerCase() === 'reiny_default') {
+      const equippedSkins = await this.prisma.user_inventory.findMany({
+        where: {
+          user_id: userId,
+          is_equipped: true,
+        },
+        select: {
+          id: true,
+          items: {
+            select: {
+              name: true,
+              categories: { select: { name: true } },
+            },
+          },
+        },
+      });
+
+      const skinIdsToUnequip = equippedSkins
+        .filter((rec) => {
+          const name = rec.items?.name?.toLowerCase() || '';
+          const catName = rec.items?.categories?.name?.toLowerCase() || '';
+          return (
+            name.startsWith('reiny_') ||
+            catName.includes('character') ||
+            catName.includes('skin') ||
+            catName.includes('trang phục')
+          );
+        })
+        .map((rec) => rec.id);
+
+      await this.prisma.$transaction(
+        async (tx) => {
+          if (skinIdsToUnequip.length > 0) {
+            await tx.user_inventory.updateMany({
+              where: { id: { in: skinIdsToUnequip } },
+              data: { is_equipped: false },
+            });
+          }
+
+          await tx.users.update({
+            where: { id: userId },
+            data: { avatar: 'reiny_default' },
+          });
+        },
+        { maxWait: 10000, timeout: 15000 },
+      );
+
+      this.logger.log(`[INVENTORY-EQUIP] ✅ User ${userId} đã chuyển về skin mặc định "reiny_default"`);
+
+      return {
+        message: 'Successfully equipped default skin "Reiny"',
+        item: null,
+        equippedSkin: 'reiny_default',
+      };
+    }
+
     // 1. Kiểm tra vật phẩm trong kho đồ (kèm category trong 1 truy vấn duy nhất)
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(itemId);
     const inventoryItem = await this.prisma.user_inventory.findFirst({
