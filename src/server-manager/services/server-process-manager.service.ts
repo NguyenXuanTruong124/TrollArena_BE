@@ -11,9 +11,6 @@ export class ServerProcessManagerService implements OnApplicationShutdown {
 
   constructor(private readonly configService: ConfigService) {}
 
-  /**
-   * Khởi chạy một tiến trình Unity Dedicated Server cho Room tương ứng
-   */
   async startServer(roomId: string, port: number): Promise<boolean> {
     const normalizedRoomId = roomId.trim().toUpperCase();
 
@@ -38,16 +35,13 @@ export class ServerProcessManagerService implements OnApplicationShutdown {
       return false;
     }
 
-    // Tìm file thực thi theo đường dẫn cấu hình hoặc các vị trí fallback
     let executablePath = path.resolve(process.cwd(), configuredPath);
 
     if (!fs.existsSync(executablePath)) {
-      // Fallback 1: Tìm tại ../BuildServer
       const fallback1 = path.resolve(
         process.cwd(),
         isWindows ? '../BuildServer/TrollArena_GameServer.exe' : '../BuildServer/TrollArena_GameServer.x86_64',
       );
-      // Fallback 2: Tìm tại ../Builds/Server/...
       const fallback2 = path.resolve(
         process.cwd(),
         isWindows
@@ -76,7 +70,6 @@ export class ServerProcessManagerService implements OnApplicationShutdown {
       `http://127.0.0.1:${serverPort}`,
     );
 
-    // Thư mục lưu file log riêng cho từng room
     const logDir = path.resolve(process.cwd(), 'ServerLogs');
     if (!fs.existsSync(logDir)) {
       fs.mkdirSync(logDir, { recursive: true });
@@ -115,10 +108,8 @@ export class ServerProcessManagerService implements OnApplicationShutdown {
         return false;
       }
 
-      // Unref để tiến trình server con có thể chạy độc lập
       child.unref();
 
-      // Đợi 1 giây để kiểm tra tiến trình có bị crash / thoát sớm ngay lập tức không
       const exitedEarly = await new Promise<boolean>((resolve) => {
         let isDone = false;
 
@@ -170,9 +161,6 @@ export class ServerProcessManagerService implements OnApplicationShutdown {
     }
   }
 
-  /**
-   * Kiểm tra tiến trình của Room có đang chạy không
-   */
   isServerRunning(roomId: string): boolean {
     const normalizedRoomId = roomId.trim().toUpperCase();
     const child = this.processes.get(normalizedRoomId);
@@ -181,7 +169,6 @@ export class ServerProcessManagerService implements OnApplicationShutdown {
     }
 
     try {
-      // Gửi tín hiệu 0 để kiểm tra PID có thực sự tồn tại trong OS không
       process.kill(child.pid!, 0);
       return true;
     } catch {
@@ -189,9 +176,6 @@ export class ServerProcessManagerService implements OnApplicationShutdown {
     }
   }
 
-  /**
-   * Dừng và tiêu diệt (kill) tiến trình server của Room
-   */
   async stopServer(roomId: string): Promise<boolean> {
     const normalizedRoomId = roomId.trim().toUpperCase();
     const child = this.processes.get(normalizedRoomId);
@@ -210,7 +194,6 @@ export class ServerProcessManagerService implements OnApplicationShutdown {
       }
 
       if (process.platform === 'win32') {
-        // Trên Windows: taskkill /pid <pid> /T /F để đóng sạch tiến trình cha lẫn con
         exec(`taskkill /pid ${pid} /T /F`, (err) => {
           if (err) {
             this.logger.warn(`[SERVER-PROCESS] taskkill thông báo: ${err.message}`);
@@ -219,14 +202,12 @@ export class ServerProcessManagerService implements OnApplicationShutdown {
           resolve(true);
         });
       } else {
-        // Trên Linux/Unix: Gửi SIGKILL
         try {
           process.kill(-pid, 'SIGKILL');
         } catch {
           try {
             child.kill('SIGKILL');
           } catch {
-            // bỏ qua nếu đã kết thúc
           }
         }
         this.processes.delete(normalizedRoomId);
@@ -235,9 +216,6 @@ export class ServerProcessManagerService implements OnApplicationShutdown {
     });
   }
 
-  /**
-   * Tự động tắt tất cả các server con khi ứng dụng NestJS shutdown
-   */
   async onApplicationShutdown() {
     this.logger.log('[SERVER-PROCESS] 🧹 Ứng dụng đang tắt, tự động dọn dẹp các server game con đang chạy...');
     const roomIds = Array.from(this.processes.keys());

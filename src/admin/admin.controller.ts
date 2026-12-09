@@ -39,7 +39,6 @@ import { Roles } from '../auth/decorators/roles.decorator';
 export class AdminController {
   constructor(private readonly adminService: AdminService) {}
 
-  // 1. GET /api/admin/users - Admin Get Users
   @Get('users')
   @ApiOperation({ summary: 'Get player list (Admin Get Users)' })
   @ApiQuery({ name: 'page', required: false, example: 1 })
@@ -61,7 +60,6 @@ export class AdminController {
     );
   }
 
-  // 2. GET /api/admin/users/{userId} - Admin Get Player Profile (Chuyển về mục Admin theo yêu cầu)
   @Get('users/:userId')
   @ApiOperation({ summary: 'Get player profile details (Admin Get Player Profile)' })
   @ApiParam({ name: 'userId', description: 'Player UUID' })
@@ -71,7 +69,6 @@ export class AdminController {
     return this.adminService.getUserProfile(userId);
   }
 
-  // 3. PATCH /api/admin/users/{userId}/status - Admin Update User Status
   @Patch('users/:userId/status')
   @ApiOperation({ summary: 'Deactivate / Reactivate account (Admin Update User Status)' })
   @ApiParam({ name: 'userId', description: 'Player UUID' })
@@ -83,7 +80,6 @@ export class AdminController {
     return this.adminService.updateUserStatus(userId, dto);
   }
 
-  // 4. POST /api/admin/categories - Admin Create Category
   @Post('categories')
   @ApiOperation({ summary: 'Create new item category (Admin Create Category)' })
   @ApiResponse({ status: 201, description: 'Category created successfully' })
@@ -92,7 +88,6 @@ export class AdminController {
     return this.adminService.createCategory(dto);
   }
 
-  // 5. PATCH /api/admin/categories/{categoryId} - Admin Update Category
   @Patch('categories/:categoryId')
   @ApiOperation({ summary: 'Update item category (Admin Update Category)' })
   @ApiParam({ name: 'categoryId', description: 'Category UUID' })
@@ -105,7 +100,6 @@ export class AdminController {
     return this.adminService.updateCategory(categoryId, dto);
   }
 
-  // 6. POST /api/admin/items - Admin Create Item
   @Post('items')
   @ApiOperation({ summary: 'Create new Shop item (Admin Create Item)' })
   @ApiResponse({ status: 201, description: 'Item created successfully' })
@@ -114,7 +108,6 @@ export class AdminController {
     return this.adminService.createItem(dto);
   }
 
-  // 7. PATCH /api/admin/items/{itemId} - Admin Update Item
   @Patch('items/:itemId')
   @ApiOperation({ summary: 'Update item details (Admin Update Item)' })
   @ApiParam({ name: 'itemId', description: 'Item UUID' })
@@ -127,7 +120,6 @@ export class AdminController {
     return this.adminService.updateItem(itemId, dto);
   }
 
-  // 8. DELETE /api/admin/items/{itemId} - Admin Disable Item
   @Delete('items/:itemId')
   @ApiOperation({ summary: 'Disable Shop item (Admin Disable Item)' })
   @ApiParam({ name: 'itemId', description: 'Item UUID' })
@@ -136,7 +128,6 @@ export class AdminController {
     return this.adminService.disableItem(itemId);
   }
 
-  // 9. GET /api/admin/payments - Admin Get Transactions
   @Get('payments')
   @ApiOperation({ summary: 'Get payment transaction history (Admin Get Transactions)' })
   @ApiQuery({ name: 'page', required: false, example: 1 })
@@ -158,7 +149,6 @@ export class AdminController {
     );
   }
 
-  // 9b. GET /api/admin/purchases - Admin Get Shop Purchase History
   @Get('purchases')
   @ApiOperation({ summary: 'Get shop cosmetic purchase history across all users (Admin)' })
   @ApiQuery({ name: 'page', required: false, example: 1 })
@@ -189,7 +179,6 @@ export class AdminController {
     );
   }
 
-  // 10. GET /api/admin/matches - Admin Get Match History
   @Get('matches')
   @ApiOperation({ summary: 'Get match history (Admin Get Match History)' })
   @ApiQuery({ name: 'page', required: false, example: 1 })
@@ -214,7 +203,6 @@ export class AdminController {
     );
   }
 
-  // 11. GET /api/admin/analytics/overview - Thống kê tổng quan Doanh thu & Người dùng đăng nhập
   @Get('analytics/overview')
   @ApiOperation({ summary: 'Get analytics overview (DAU, daily/monthly revenue)' })
   @ApiResponse({ status: 200, description: 'Get analytics successfully' })
@@ -222,9 +210,6 @@ export class AdminController {
     return this.adminService.getAnalyticsOverview();
   }
 
-  // =========================================================================
-  // 12. CRUD GÓI NẠP GEMS (/api/admin/gem-packages)
-  // =========================================================================
   @Get('gem-packages')
   @ApiOperation({ summary: 'Get Gem top-up packages list (Admin)' })
   @ApiQuery({ name: 'search', required: false, description: 'Search by package name' })

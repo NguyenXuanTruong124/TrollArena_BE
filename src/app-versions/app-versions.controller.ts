@@ -25,9 +25,6 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 
-// =========================================================================
-// 1. Controller for Admin App Version Management (CRUD)
-// =========================================================================
 @ApiTags('App Version')
 @Controller('admin/app-versions')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -99,9 +96,6 @@ export class AdminAppVersionsController {
   }
 }
 
-// =========================================================================
-// 2. Controller Client / Game check update version
-// =========================================================================
 @ApiTags('App Version')
 @Controller('app-versions')
 export class AppVersionsController {

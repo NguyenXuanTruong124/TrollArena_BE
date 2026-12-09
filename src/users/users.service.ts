@@ -14,7 +14,6 @@ export class UsersService {
 
   constructor(private readonly prisma: PrismaService) {}
 
-  // Helper: Lấy tên skin 3D đang trang bị của người chơi
   private async getUserEquippedSkin(userId: string): Promise<string> {
     const record = await this.prisma.user_inventory.findFirst({
       where: {
@@ -47,8 +46,6 @@ export class UsersService {
     return 'reiny_default';
   }
 
-
-  // 1. Get My Profile (Người chơi xem hồ sơ của chính mình)
   async getMyProfile(userId: string) {
     this.logger.log(`[USERS-ME] 👤 Lấy hồ sơ cá nhân cho User ID: ${userId}`);
 
@@ -96,7 +93,6 @@ export class UsersService {
     };
   }
 
-  // 2. Get Player Profile (Admin tra cứu hồ sơ người chơi bằng userId)
   async getPlayerProfile(targetUserId: string, adminUser: any) {
     this.logger.log(
       `[ADMIN-USER-LOOKUP] 🔍 Admin "${adminUser.username}" đang tra cứu Profile ID: ${targetUserId}`,
@@ -140,7 +136,6 @@ export class UsersService {
     };
   }
 
-  // 3. Update My Profile (Người chơi tự cập nhật hồ sơ của mình)
   async updateMyProfile(userId: string, dto: UpdateUserDto) {
     this.logger.log(`[USERS-UPDATE-ME] ✏️ Cập nhật hồ sơ cá nhân cho User ID: ${userId}`);
 
@@ -153,7 +148,6 @@ export class UsersService {
       throw new NotFoundException('User not found');
     }
 
-    // Chuẩn hóa email nếu có cập nhật
     let normalizedEmail: string | undefined = undefined;
     if (dto.email !== undefined) {
       normalizedEmail = dto.email ? dto.email.trim().toLowerCase() : '';
@@ -226,7 +220,6 @@ export class UsersService {
     };
   }
 
-  // 4. Update Profile by userId (Hỗ trợ Admin hoặc chỉnh sửa qua ID)
   async updateProfile(
     targetUserId: string,
     currentUser: any,
@@ -245,7 +238,6 @@ export class UsersService {
     return this.updateMyProfile(targetUserId, dto);
   }
 
-  // 5. Get Player Wallet (Lấy số dư ví tiền của chính mình)
   async getMyWallet(userId: string) {
     this.logger.log(`[USERS-WALLET] 💰 Lấy số dư ví tiền cho User ID: ${userId}`);
 

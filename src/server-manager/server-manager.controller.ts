@@ -30,9 +30,6 @@ import {
   HealthResponseDto,
 } from './dto/room-response.dto';
 
-// =========================================================================
-// 1. Controller for Room Management & Inquiry (Rooms API)
-// =========================================================================
 @ApiTags('Room Server Manager')
 @Controller('rooms')
 export class RoomsController {
@@ -43,7 +40,6 @@ export class RoomsController {
     private readonly serverProcessManager: ServerProcessManagerService,
   ) {}
 
-  // 1.1 POST /api/rooms - Tạo phòng mới & Bật Unity Dedicated Server
   @Post()
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({
@@ -72,7 +68,6 @@ export class RoomsController {
     return room;
   }
 
-  // 1.2 GET /api/rooms/:roomId - Tra cứu thông tin phòng
   @Get(':roomId')
   @ApiOperation({ summary: 'Get room details by Room ID' })
   @ApiParam({ name: 'roomId', description: 'Room ID (6 Hex characters, e.g. A1B2C3)', example: 'A1B2C3' })
@@ -86,7 +81,6 @@ export class RoomsController {
     return room;
   }
 
-  // 1.3 GET /api/rooms - Danh sách tất cả các phòng đang có
   @Get()
   @ApiOperation({ summary: 'Get all active rooms' })
   @ApiResponse({ status: 200, description: 'Room list', type: [RoomResponseDto] })
@@ -94,7 +88,6 @@ export class RoomsController {
     return this.roomRegistry.getAllRooms();
   }
 
-  // 1.4 GET /api/rooms/:roomId/server-status - Trạng thái tiến trình của server phòng
   @Get(':roomId/server-status')
   @ApiOperation({ summary: 'Check Unity Server process status of room' })
   @ApiParam({ name: 'roomId', description: 'Room ID', example: 'A1B2C3' })
@@ -116,9 +109,6 @@ export class RoomsController {
   }
 }
 
-// =========================================================================
-// 2. Controller Dọn dẹp phòng nội bộ (Internal Cleanup API)
-// =========================================================================
 @ApiTags('Room Server Manager (Internal)')
 @Controller('internal/rooms')
 export class InternalRoomsController {
@@ -130,7 +120,6 @@ export class InternalRoomsController {
     private readonly serverProcessManager: ServerProcessManagerService,
   ) {}
 
-  // 2.1 POST /api/internal/rooms/:roomId/cleanup - Dọn dẹp phòng và tắt server
   @Post(':roomId/cleanup')
   @HttpCode(HttpStatus.ACCEPTED)
   @ApiOperation({
@@ -160,7 +149,6 @@ export class InternalRoomsController {
     const expectedBytes = Buffer.from(expectedToken, 'utf8');
     const providedBytes = Buffer.from(providedToken, 'utf8');
 
-    // Constant-time compare
     if (
       expectedBytes.length !== providedBytes.length ||
       !crypto.timingSafeEqual(expectedBytes, providedBytes)
@@ -174,7 +162,6 @@ export class InternalRoomsController {
       throw new NotFoundException({ error: 'Room not found.' });
     }
 
-    // Wait 3s then stop
     setTimeout(async () => {
       this.logger.log(`[CLEANUP] ⏳ Bắt đầu thực hiện dọn dẹp Room [${room.roomId}] sau 3 giây...`);
       const stopped = await this.serverProcessManager.stopServer(room.roomId);
@@ -190,9 +177,6 @@ export class InternalRoomsController {
   }
 }
 
-// =========================================================================
-// 3. Controller Kiểm tra sức khỏe hệ thống (Health Check API)
-// =========================================================================
 @ApiTags('Health')
 @Controller('health')
 export class HealthController {

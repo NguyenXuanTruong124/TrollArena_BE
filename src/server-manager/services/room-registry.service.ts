@@ -22,11 +22,7 @@ export class RoomRegistryService {
     );
   }
 
-  /**
-   * Cấp phát một phòng mới và gán cổng mạng khả dụng
-   */
   createRoom(): RoomInfo | null {
-    // 1. Tìm port còn trống trong dải port
     let allocatedPort: number | null = null;
     const usedPorts = new Set(Array.from(this.rooms.values()).map((r) => r.port));
 
@@ -42,7 +38,6 @@ export class RoomRegistryService {
       return null;
     }
 
-    // 2. Sinh mã Room ID 6 ký tự Hex duy nhất
     let roomId: string;
     do {
       roomId = crypto.randomBytes(3).toString('hex').toUpperCase();
@@ -62,26 +57,17 @@ export class RoomRegistryService {
     return room;
   }
 
-  /**
-   * Tra cứu thông tin phòng theo Room ID
-   */
   getRoom(roomId: string): RoomInfo | null {
     if (!roomId) return null;
     return this.rooms.get(roomId.trim().toUpperCase()) ?? null;
   }
 
-  /**
-   * Lấy danh sách tất cả các phòng đang có theo thứ tự tạo
-   */
   getAllRooms(): RoomInfo[] {
     return Array.from(this.rooms.values()).sort(
       (a, b) => a.createdAt.getTime() - b.createdAt.getTime(),
     );
   }
 
-  /**
-   * Xóa phòng và thu hồi port
-   */
   removeRoom(roomId: string): boolean {
     if (!roomId) return false;
     const normalizedId = roomId.trim().toUpperCase();

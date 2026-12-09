@@ -13,7 +13,6 @@ export class ShopService {
 
   constructor(private readonly prisma: PrismaService) {}
 
-  // 1. GET /api/categories - Lấy danh mục đang mở
   async getCategories(all = false) {
     this.logger.log(`[SHOP-CATEGORIES] 📁 Lấy danh sách danh mục vật phẩm (all: ${all})`);
 
@@ -42,7 +41,6 @@ export class ShopService {
     return mapped;
   }
 
-  // 2. GET /api/items - Danh sách vật phẩm đang bán trong Shop
   async getItems(categoryId?: string, search?: string, page = 1, limit = 20, all = false) {
     this.logger.log(
       `[SHOP-ITEMS] 🛒 Xem danh sách vật phẩm (Category: ${categoryId || 'Tất cả'}, Search: "${search || ''}", all: ${all})`,
@@ -91,7 +89,6 @@ export class ShopService {
     };
   }
 
-  // 3. GET /api/items/{itemId} - Chi tiết vật phẩm
   async getItemDetail(itemId: string) {
     this.logger.log(`[SHOP-ITEM-DETAIL] 🔍 Xem chi tiết vật phẩm ID: ${itemId}`);
 
@@ -111,11 +108,9 @@ export class ShopService {
     return item;
   }
 
-  // 4. POST /api/shop/purchase - Mua vật phẩm bằng tiền trong ví (mở khóa vĩnh viễn)
   async purchaseItem(userId: string, dto: PurchaseItemDto) {
     this.logger.log(`[SHOP-PURCHASE] 💳 User ${userId} yêu cầu mua vật phẩm: ${dto.itemId}`);
 
-    // Kiểm tra vật phẩm có tồn tại và đang bán không (hỗ trợ cả UUID hoặc tên vật phẩm như reiny_santa)
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(dto.itemId);
     const item = await this.prisma.items.findFirst({
       where: {
@@ -129,7 +124,6 @@ export class ShopService {
       throw new NotFoundException('Item not found or no longer available for purchase');
     }
 
-    // Kiểm tra người chơi đã sở hữu vật phẩm này chưa (đối với skin/vũ khí không mua trùng)
     const existingOwnership = await this.prisma.user_inventory.findUnique({
       where: {
         user_id_item_id: {
@@ -144,7 +138,6 @@ export class ShopService {
       throw new BadRequestException('You already own this item in your inventory!');
     }
 
-    // Lấy ví tiền người chơi
     let wallet = await this.prisma.wallets.findUnique({
       where: { user_id: userId },
     });
@@ -158,7 +151,6 @@ export class ShopService {
     const totalPrice = item.price || 0;
     const isCoins = (item.currency_type || 'coins').toLowerCase() === 'coins';
 
-    // Kiểm tra số dư ví
     if (isCoins) {
       if ((wallet.coins ?? 0) < totalPrice) {
         this.logger.warn(
@@ -179,9 +171,7 @@ export class ShopService {
       }
     }
 
-    // Thực hiện giao dịch Atomic trong Transaction
     const result = await this.prisma.$transaction(async (tx) => {
-      // 1. Trừ tiền ví
       const updatedWallet = await tx.wallets.update({
         where: { user_id: userId },
         data: {
@@ -192,7 +182,6 @@ export class ShopService {
         },
       });
 
-      // 2. Tạo bản ghi đơn hàng (purchases)
       const purchase = await tx.purchases.create({
         data: {
           user_id: userId,
@@ -202,7 +191,6 @@ export class ShopService {
         },
       });
 
-      // 3. Tạo chi tiết đơn hàng (purchase_items)
       await tx.purchase_items.create({
         data: {
           purchase_id: purchase.id,
@@ -212,7 +200,6 @@ export class ShopService {
         },
       });
 
-      // 4. Thêm vật phẩm vào kho đồ (user_inventory)
       const inventory = await tx.user_inventory.create({
         data: {
           user_id: userId,
@@ -244,7 +231,6 @@ export class ShopService {
     };
   }
 
-  // 5. GET /api/shop/purchases - Lịch sử mua đồ của người chơi
   async getPurchaseHistory(userId: string, page = 1, limit = 20) {
     this.logger.log(`[SHOP-HISTORY] 📜 Xem lịch sử mua hàng cho User ID: ${userId}`);
 

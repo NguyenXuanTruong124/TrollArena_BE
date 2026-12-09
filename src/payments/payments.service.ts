@@ -43,19 +43,16 @@ export class PaymentsService implements OnModuleInit {
   }
 
   async onModuleInit() {
-    // 1. Quét và dọn dẹp các đơn pending quá hạn (15 phút) ngay khi server khởi động
     this.cleanupExpiredPayments().catch((err) => {
       this.logger.error(`[PAYMENT-INIT-CLEANUP] Lỗi: ${err?.message}`);
     });
 
-    // 2. Chạy định kỳ mỗi 5 phút để dọn dẹp các đơn pending hết hạn
     setInterval(() => {
       this.cleanupExpiredPayments().catch((err) => {
         this.logger.error(`[PAYMENT-CRON-CLEANUP] Lỗi: ${err?.message}`);
       });
     }, 5 * 60 * 1000);
 
-    // 3. Tự động nạp 6 gói nạp mẫu vào DB nếu bảng gem_packages đang rỗng
     this.seedDefaultPackagesIfEmpty().catch((err) => {
       this.logger.warn(`[GEM-PACKAGES-SEED] ${err?.message}`);
     });
@@ -93,9 +90,6 @@ export class PaymentsService implements OnModuleInit {
     }
   }
 
-  // =========================================================================
-  // 1. GET /api/payments/packages - Lấy danh sách gói nạp Gems
-  // =========================================================================
   async getGemPackages(): Promise<{ packages: any[]; conversionRateText: string }> {
     try {
       const dbPackages = await (this.prisma as any).gem_packages?.findMany({
@@ -126,13 +120,9 @@ export class PaymentsService implements OnModuleInit {
     };
   }
 
-  // =========================================================================
-  // 2. POST /api/payments - Tạo đơn nạp tiền & Link thanh toán PayOS (All-in-one)
-  // =========================================================================
   async createPayment(userId: string, dto: CreatePaymentDto) {
     this.logger.log(`[PAYMENT-CREATE] 🚀 Người chơi ${userId} yêu cầu tạo đơn nạp tiền`);
 
-    // Kiểm tra người chơi có tồn tại không
     const user = await this.prisma.users.findUnique({
       where: { id: userId },
       select: { id: true, username: true, display_name: true },
@@ -172,8 +162,6 @@ export class PaymentsService implements OnModuleInit {
     const finalGems = selectedPackage.totalGems;
     const packageName = selectedPackage.name;
 
-    // Tạo mã orderCode duy nhất (PayOS quy định orderCode là số nguyên an toàn)
-    // Dùng timestamp kết hợp 4 số ngẫu nhiên đảm bảo tính duy nhất và không bị trùng
     const orderCode = Number(Date.now().toString().slice(-6) + Math.floor(1000 + Math.random() * 9000));
 
     const returnUrl =
@@ -186,14 +174,12 @@ export class PaymentsService implements OnModuleInit {
       this.configService.get<string>('PAYOS_CANCEL_URL') ||
       'https://truongnguyen.me/payment/cancel';
 
-    // Mô tả giao dịch cho PayOS (giới hạn tối đa 25 ký tự không dấu)
     const description = `NAP ${finalGems} GEMS`.slice(0, 25);
 
     this.logger.log(
       `[PAYMENT-CREATE] 📝 Tạo đơn nạp OrderCode: ${orderCode} | ${finalAmount} VNĐ -> ${finalGems} Gems`,
     );
 
-    // 1. Lưu bản ghi vào bảng payments trong Database
     const payment = await this.prisma.payments.create({
       data: {
         user_id: userId,
@@ -206,13 +192,11 @@ export class PaymentsService implements OnModuleInit {
     });
 
     try {
-      // 2. Lấy số phút hết hạn từ biến môi trường (mặc định 15 phút nếu chưa cấu hình)
       const expiryMinutes = Number(
         this.configService.get<number>('PAYMENT_EXPIRY_MINUTES', 15),
       );
       const expiredAt = Math.floor(Date.now() / 1000) + expiryMinutes * 60;
 
-      // Gọi PayOS tạo Payment Link (VietQR) với thời gian hết hạn expiredAt
       const paymentResponse = await this.payOS.paymentRequests.create({
         orderCode,
         amount: finalAmount,
@@ -253,7 +237,6 @@ export class PaymentsService implements OnModuleInit {
       };
     } catch (error: any) {
       this.logger.error(`[PAYMENT-CREATE] ❌ Lỗi khi gọi PayOS: ${error?.message || error}`);
-      // Đánh dấu đơn hàng thất bại nếu không tạo được link PayOS
       await this.prisma.payments.update({
         where: { id: payment.id },
         data: { status: 'failed' },
@@ -262,11 +245,7 @@ export class PaymentsService implements OnModuleInit {
     }
   }
 
-  // =========================================================================
-  // Helper: Tự động quét và cập nhật các đơn nạp pending quá hạn
-  // =========================================================================
   async cleanupExpiredPayments(userId?: string) {
-    // Lấy số phút hết hạn cấu hình từ .env (mặc định 15 phút)
     const expiryMinutes = Number(
       this.configService.get<number>('PAYMENT_EXPIRY_MINUTES', 15),
     );
@@ -317,7 +296,6 @@ export class PaymentsService implements OnModuleInit {
             data: { status: 'cancelled', updated_at: new Date() },
           });
         } else {
-          // Quá 15 phút mà vẫn PENDING thì chủ động hủy trên PayOS và cập nhật DB
           try {
             await this.payOS.paymentRequests.cancel(
               Number(payment.gateway_transaction_id),
@@ -331,7 +309,6 @@ export class PaymentsService implements OnModuleInit {
           });
         }
       } catch (err: any) {
-        // Nếu PayOS báo đơn không tồn tại hoặc lỗi, cập nhật cancelled
         await this.prisma.payments.update({
           where: { id: payment.id },
           data: { status: 'cancelled', updated_at: new Date() },
@@ -340,9 +317,6 @@ export class PaymentsService implements OnModuleInit {
     }
   }
 
-  // =========================================================================
-  // 3. Internal Service: Verify Payment (Xác thực chữ ký dữ liệu Webhook từ PayOS)
-  // =========================================================================
   async verifyPayment(webhookBody: any): Promise<any> {
     try {
       const verifiedData = await this.payOS.webhooks.verify(webhookBody);
@@ -353,9 +327,6 @@ export class PaymentsService implements OnModuleInit {
     }
   }
 
-  // =========================================================================
-  // 4. Internal Service: Add Purchased Gem (Cộng Gems vào ví người chơi)
-  // =========================================================================
   async addPurchasedGem(orderCode: number | string, webhookData?: any) {
     const orderCodeStr = String(orderCode);
     this.logger.log(`[PAYMENT-ADD-GEM] 💎 Xử lý cộng Gems cho OrderCode: ${orderCodeStr}`);
@@ -382,9 +353,7 @@ export class PaymentsService implements OnModuleInit {
       };
     }
 
-    // Thực hiện cộng Gems & cập nhật trạng thái đơn hàng trong DB Transaction
     return this.prisma.$transaction(async (tx) => {
-      // 1. Cập nhật trạng thái payment thành completed
       const updatedPayment = await tx.payments.update({
         where: { id: payment.id },
         data: {
@@ -393,7 +362,6 @@ export class PaymentsService implements OnModuleInit {
         },
       });
 
-      // 2. Tự động cộng Gems vào ví người chơi
       const updatedWallet = await tx.wallets.upsert({
         where: { user_id: payment.user_id! },
         update: {
@@ -423,22 +391,16 @@ export class PaymentsService implements OnModuleInit {
     });
   }
 
-  // =========================================================================
-  // 5. POST /api/payments/webhook - Nhận Webhook từ PayOS
-  // =========================================================================
   async handleWebhook(webhookBody: any) {
     this.logger.log(`[PAYMENT-WEBHOOK] 📩 Nhận Webhook từ PayOS`);
 
-    // 1. Xác thực chữ ký webhook
     const verifiedData = await this.verifyPayment(webhookBody);
 
-    // Kiểm tra xem có phải webhook test của PayOS khi đăng ký webhook URL không
     if (webhookBody.desc === 'Webhook test' || verifiedData.orderCode === 123) {
       this.logger.log(`[PAYMENT-WEBHOOK] ✅ Webhook test xác nhận thành công`);
       return { success: true, message: 'Webhook test received successfully' };
     }
 
-    // 2. Nếu thanh toán thành công (code '00')
     if (webhookBody.code === '00') {
       const result = await this.addPurchasedGem(verifiedData.orderCode, verifiedData);
       return {
@@ -450,7 +412,6 @@ export class PaymentsService implements OnModuleInit {
       this.logger.warn(
         `[PAYMENT-WEBHOOK] ⚠️ Giao dịch #${verifiedData.orderCode} không thành công (Code: ${webhookBody.code})`,
       );
-      // Đánh dấu đơn hàng thất bại
       await this.prisma.payments.updateMany({
         where: { gateway_transaction_id: String(verifiedData.orderCode) },
         data: { status: 'failed', updated_at: new Date() },
@@ -459,13 +420,9 @@ export class PaymentsService implements OnModuleInit {
     }
   }
 
-  // =========================================================================
-  // 6. GET /api/payments/{transactionId} - Tra cứu chi tiết đơn hàng
-  // =========================================================================
   async getPaymentDetail(userId: string, transactionId: string) {
     this.logger.log(`[PAYMENT-DETAIL] 🔍 Tra cứu đơn nạp ID: ${transactionId} của User: ${userId}`);
 
-    // Kiểm tra định dạng UUID hợp lệ trước khi query trường id (@db.Uuid)
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(transactionId);
 
     const payment = await this.prisma.payments.findFirst({
@@ -487,7 +444,6 @@ export class PaymentsService implements OnModuleInit {
       throw new NotFoundException('Top-up transaction not found');
     }
 
-    // Nếu đơn hàng vẫn ở trạng thái pending, chủ động gọi PayOS để đồng bộ
     if (payment.status === 'pending' && payment.gateway_transaction_id) {
       try {
         const payosOrder = await this.payOS.paymentRequests.get(
@@ -525,13 +481,9 @@ export class PaymentsService implements OnModuleInit {
     };
   }
 
-  // =========================================================================
-  // 7. GET /api/payments/history - Xem lịch sử nạp tiền của người chơi
-  // =========================================================================
   async getPaymentHistory(userId: string, page = 1, limit = 20) {
     this.logger.log(`[PAYMENT-HISTORY] 📜 Lấy lịch sử nạp tiền của User ID: ${userId} (Page: ${page})`);
 
-    // Đồng bộ và dọn dẹp các đơn pending quá hạn của user này trước
     await this.cleanupExpiredPayments(userId).catch(() => {});
 
     const skip = (page - 1) * limit;
@@ -564,9 +516,6 @@ export class PaymentsService implements OnModuleInit {
     };
   }
 
-  // =========================================================================
-  // 8. POST /api/payments/{orderCode}/cancel - Người chơi hoặc Admin hủy đơn nạp
-  // =========================================================================
   async cancelPayment(userId: string, orderCode: string, isAdmin = false) {
     this.logger.log(`[PAYMENT-CANCEL] 🚫 Yêu cầu hủy đơn nạp #${orderCode} của User: ${userId}`);
 
@@ -621,9 +570,6 @@ export class PaymentsService implements OnModuleInit {
     };
   }
 
-  // =========================================================================
-  // Helper: Đăng ký Webhook URL với PayOS (Tùy chọn)
-  // =========================================================================
   async confirmWebhookUrl(webhookUrl: string) {
     this.logger.log(`[PAYMENT-WEBHOOK-CONFIRM] 🔗 Đăng ký Webhook URL: ${webhookUrl}`);
     return this.payOS.webhooks.confirm(webhookUrl);

@@ -25,9 +25,6 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 
-// =========================================================================
-// 1. Controller for Admin Map Management (CRUD)
-// =========================================================================
 @ApiTags('Map')
 @Controller('admin/maps')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -100,9 +97,6 @@ export class AdminMapsController {
   }
 }
 
-// =========================================================================
-// 2. Controller dành cho Player / Game Server lấy danh sách Map đang mở
-// =========================================================================
 @ApiTags('Map')
 @Controller('maps')
 export class MapsController {

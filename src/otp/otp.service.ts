@@ -17,19 +17,14 @@ export class OtpService implements OnModuleInit, OnModuleDestroy {
   private transporter: nodemailer.Transporter | null = null;
   private cleanupInterval: NodeJS.Timeout | null = null;
 
-  // Lưu trữ dữ liệu tạm thời trong RAM (In-Memory)
   private readonly pendingUsers = new Map<string, PendingUserData>();
   private readonly registerOtps = new Map<string, OtpData>();
   private readonly passwordResetOtps = new Map<string, OtpData>();
 
-  // 1. Thời gian sống của mã OTP: 5 phút
   private readonly OTP_TTL_MS = 5 * 60 * 1000;
 
-  // 2. Thời gian sống tối đa của phiên Đăng ký tạm (Pending User): 60 phút (1 tiếng)
-  // Nếu sau 1 tiếng người dùng không kích hoạt tài khoản thì dữ liệu RAM sẽ tự động được giải phóng
   private readonly PENDING_USER_TTL_MS = 60 * 60 * 1000;
 
-  // 3. Chu kỳ tự động quét rác RAM (Garbage Collection): 10 phút / lần
   private readonly CLEANUP_INTERVAL_MS = 10 * 60 * 1000;
 
   constructor(private readonly configService: ConfigService) {}
@@ -46,9 +41,6 @@ export class OtpService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  // =========================================================================
-  // Cơ chế Tự động Dọn dẹp RAM (Auto-Cleanup RAM periodically)
-  // =========================================================================
   private startAutoCleanup() {
     this.cleanupInterval = setInterval(() => {
       this.cleanupExpiredMemory();
@@ -60,7 +52,6 @@ export class OtpService implements OnModuleInit, OnModuleDestroy {
     let cleanedPending = 0;
     let cleanedOtps = 0;
 
-    // 1. Dọn dẹp pendingUsers quá 1 tiếng không xác thực
     for (const [email, user] of this.pendingUsers.entries()) {
       if (now - new Date(user.createdAt).getTime() > this.PENDING_USER_TTL_MS) {
         this.pendingUsers.delete(email);
@@ -69,7 +60,6 @@ export class OtpService implements OnModuleInit, OnModuleDestroy {
       }
     }
 
-    // 2. Dọn dẹp registerOtps rác đã quá hạn 15 phút
     for (const [email, otpData] of this.registerOtps.entries()) {
       if (now - new Date(otpData.expiresAt).getTime() > 15 * 60 * 1000) {
         this.registerOtps.delete(email);
@@ -77,7 +67,6 @@ export class OtpService implements OnModuleInit, OnModuleDestroy {
       }
     }
 
-    // 3. Dọn dẹp passwordResetOtps rác đã quá hạn 15 phút
     for (const [email, otpData] of this.passwordResetOtps.entries()) {
       if (now - new Date(otpData.expiresAt).getTime() > 15 * 60 * 1000) {
         this.passwordResetOtps.delete(email);
@@ -100,7 +89,6 @@ export class OtpService implements OnModuleInit, OnModuleDestroy {
     const rawPass = this.configService.get<string>('MAIL_PASSWORD');
 
     const user = rawUser ? rawUser.trim() : '';
-    // Tự động loại bỏ khoảng trắng thừa trong App Password của Gmail
     const pass = rawPass ? rawPass.replace(/\s+/g, '').trim() : '';
 
     if (!user || !pass) {
@@ -132,27 +120,19 @@ export class OtpService implements OnModuleInit, OnModuleDestroy {
       this.logger.error(
         `❌ Lỗi kết nối SMTP Mail Server (${user}): ${error?.message || error}. Vui lòng kiểm tra lại MAIL_USER / Mật khẩu ứng dụng (App Password) trong .env.`,
       );
-      // Đặt transporter null để fallback log console khi test
       this.transporter = null;
     }
   }
 
-  // =========================================================================
-  // Helper: Sinh mã OTP 6 số ngẫu nhiên an toàn
-  // =========================================================================
   generateOtp(): string {
     return crypto.randomInt(100000, 1000000).toString();
   }
 
-  // =========================================================================
-  // 1. Quản lý OTP Đăng ký (Register)
-  // =========================================================================
   async saveRegisterOtp(email: string, userData: PendingUserData): Promise<string> {
     const normalizedEmail = email.trim().toLowerCase();
     const otp = this.generateOtp();
     const expiresAt = new Date(Date.now() + this.OTP_TTL_MS);
 
-    // Lưu vào Map In-Memory
     this.pendingUsers.set(normalizedEmail, userData);
     this.registerOtps.set(normalizedEmail, { otp, expiresAt, attempts: 0 });
 
@@ -179,7 +159,6 @@ export class OtpService implements OnModuleInit, OnModuleDestroy {
 
     if (new Date() > otpData.expiresAt) {
       this.registerOtps.delete(normalizedEmail);
-      // Keep pendingUsers for 1 hour so user can resend OTP
       throw new BadRequestException('OTP code has expired (valid for 5 minutes). Please click "Resend OTP"');
     }
 
@@ -192,16 +171,12 @@ export class OtpService implements OnModuleInit, OnModuleDestroy {
       throw new BadRequestException(`Incorrect OTP code. You have ${5 - otpData.attempts} attempts remaining`);
     }
 
-    // XÓA NGAY LẬP TỨC KHỎI RAM SAU KHI XÁC THỰC THÀNH CÔNG
     this.registerOtps.delete(normalizedEmail);
     this.pendingUsers.delete(normalizedEmail);
 
     return pendingUser;
   }
 
-  // =========================================================================
-  // 2. Quản lý OTP Đặt lại mật khẩu (Password Reset)
-  // =========================================================================
   async savePasswordResetOtp(email: string, recipientName?: string): Promise<string> {
     const normalizedEmail = email.trim().toLowerCase();
     const otp = this.generateOtp();
@@ -243,13 +218,9 @@ export class OtpService implements OnModuleInit, OnModuleDestroy {
   }
 
   clearPasswordResetOtp(email: string): void {
-    // XÓA NGAY LẬP TỨC KHỎI RAM SAU KHI ĐẶT LẠI MẬT KHẨU THÀNH CÔNG
     this.passwordResetOtps.delete(email.trim().toLowerCase());
   }
 
-  // =========================================================================
-  // 3. Gửi lại mã OTP (Resend OTP)
-  // =========================================================================
   async resendOtp(
     email: string,
     type: 'register' | 'reset_password',
@@ -275,7 +246,6 @@ export class OtpService implements OnModuleInit, OnModuleDestroy {
         expiresAt,
       };
     } else {
-      // type === 'reset_password'
       const otp = this.generateOtp();
       const expiresAt = new Date(Date.now() + this.OTP_TTL_MS);
       this.passwordResetOtps.set(normalizedEmail, { otp, expiresAt, attempts: 0 });
@@ -290,16 +260,12 @@ export class OtpService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  // =========================================================================
-  // Helper: Gửi Email HTML đẹp mắt
-  // =========================================================================
   private async sendOtpEmail(
     to: string,
     otp: string,
     type: 'register' | 'reset_password',
     recipientName?: string,
   ) {
-    // Nếu transporter chưa được khởi tạo thì thử khởi tạo lại
     if (!this.transporter) {
       await this.initTransporter();
     }

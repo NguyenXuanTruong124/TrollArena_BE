@@ -37,8 +37,6 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       throw new UnauthorizedException('Account not found or has been deactivated (InActive)');
     }
 
-    // Chỉ bắt buộc kiểm tra lệch token_version đối với Game Client (Single Device Login trong game)
-    // Các phiên từ Web (nạp tiền / portal) không bị đá khi Game đăng nhập và ngược lại
     const isGameClient = (payload.clientType || 'game') === 'game';
     if (isGameClient && payload.tokenVersion !== undefined && payload.tokenVersion !== user.token_version) {
       throw new UnauthorizedException('SESSION_TERMINATED: Logged in from another device');

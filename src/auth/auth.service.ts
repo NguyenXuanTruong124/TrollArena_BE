@@ -25,7 +25,6 @@ import { ResendOtpDto } from './dto/resend-otp.dto';
 export class AuthService {
   private readonly logger = new Logger('AuthService');
 
-  // In-memory cache lưu SSO tickets: ticket -> { userId, expiresAt }
   private readonly ssoTickets = new Map<string, { userId: string; expiresAt: number }>();
 
   private cleanExpiredSsoTickets() {
@@ -44,16 +43,12 @@ export class AuthService {
     private readonly otpService: OtpService,
   ) {}
 
-  // =========================================================================
-  // 1. Đăng ký tài khoản (Bước 1: Lưu RAM tạm thời & Gửi OTP qua Email)
-  // =========================================================================
   async register(dto: RegisterDto) {
     const normalizedUsername = dto.username.trim();
     const normalizedEmail = dto.email.trim().toLowerCase();
 
     this.logger.log(`[AUTH-REGISTER] 👉 Bắt đầu yêu cầu đăng ký cho username: "${normalizedUsername}" | Email: "${normalizedEmail}"`);
 
-    // 1.1 Kiểm tra username đã tồn tại trong DB chưa
     const existingUser = await this.prisma.users.findUnique({
       where: { username: normalizedUsername },
     });
@@ -63,7 +58,6 @@ export class AuthService {
       throw new ConflictException('Username is already taken');
     }
 
-    // 1.2 Kiểm tra email đã tồn tại trong DB chưa
     const existingEmail = await this.prisma.users.findFirst({
       where: { email: normalizedEmail },
     });
@@ -73,10 +67,8 @@ export class AuthService {
       throw new ConflictException('This email is already in use by another account');
     }
 
-    // 1.3 Mã hóa mật khẩu (salt 10)
     const passwordHash = await bcrypt.hash(dto.password, 10);
 
-    // 1.4 Lưu vào bộ nhớ tạm RAM (In-Memory Map) và gửi OTP qua Email
     await this.otpService.saveRegisterOtp(normalizedEmail, {
       username: normalizedUsername,
       email: normalizedEmail,
@@ -93,17 +85,12 @@ export class AuthService {
     };
   }
 
-  // =========================================================================
-  // 2. Xác thực OTP hoàn tất Đăng ký (Bước 2: Tạo User vào DB & Cấp Token)
-  // =========================================================================
   async verifyOtp(dto: VerifyOtpDto) {
     const normalizedEmail = dto.email.trim().toLowerCase();
     this.logger.log(`[AUTH-VERIFY-OTP] 🔐 Xác thực mã OTP cho email: "${normalizedEmail}"`);
 
-    // 2.1 Kiểm tra OTP và lấy dữ liệu user đang chờ trong RAM
     const pendingUser = this.otpService.verifyRegisterOtp(normalizedEmail, dto.otp);
 
-    // 2.2 Đọc số tiền khởi tạo từ biến môi trường
     const startingCoins = Number(
       this.configService.get<number>('STARTING_COINS', 1000),
     );
@@ -111,9 +98,7 @@ export class AuthService {
       this.configService.get<number>('STARTING_GEMS', 10),
     );
 
-    // 2.3 Lưu User mới và tạo Ví tiền khởi tạo vào Database trong 1 Transaction
     const newUser = await this.prisma.$transaction(async (tx) => {
-      // Kiểm tra lần cuối tránh trường hợp trùng lặp giữa thời gian chờ OTP
       const duplicateUser = await tx.users.findFirst({
         where: {
           OR: [
@@ -138,7 +123,6 @@ export class AuthService {
         },
       });
 
-      // Tạo ví khởi tạo cho người chơi
       await tx.wallets.create({
         data: {
           user_id: user.id,
@@ -150,7 +134,6 @@ export class AuthService {
       return user;
     });
 
-    // 2.4 Tạo JWT Tokens và lưu refresh token
     const initialTokenVersion = 1;
     const tokens = await this.generateTokens(
       newUser.id,
@@ -179,15 +162,11 @@ export class AuthService {
     };
   }
 
-  // =========================================================================
-  // 3. Gửi lại mã OTP (Resend OTP khi chưa nhận được hoặc OTP đã hết hạn)
-  // =========================================================================
   async resendOtp(dto: ResendOtpDto) {
     const normalizedEmail = dto.email.trim().toLowerCase();
     this.logger.log(`[AUTH-RESEND-OTP] 🔄 Yêu cầu gửi lại OTP cho email: ${normalizedEmail} (Type: ${dto.type})`);
 
     if (dto.type === 'register') {
-      // Kiểm tra nếu tài khoản đã tồn tại và kích hoạt trong DB
       const userInDb = await this.prisma.users.findFirst({
         where: { email: normalizedEmail },
       });
@@ -198,7 +177,6 @@ export class AuthService {
 
       return this.otpService.resendOtp(normalizedEmail, 'register');
     } else {
-      // Luồng Quên mật khẩu: Kiểm tra email có trong DB không
       const user = await this.prisma.users.findFirst({
         where: { email: normalizedEmail },
       });
@@ -220,9 +198,6 @@ export class AuthService {
     }
   }
 
-  // =========================================================================
-  // 4. Quên mật khẩu: Yêu cầu gửi OTP khôi phục mật khẩu
-  // =========================================================================
   async requestPasswordReset(dto: RequestPasswordResetDto) {
     const normalizedEmail = dto.email.trim().toLowerCase();
     this.logger.log(`[AUTH-FORGOT-PW] 🔑 Yêu cầu đặt lại mật khẩu cho email: "${normalizedEmail}"`);
@@ -249,17 +224,12 @@ export class AuthService {
     };
   }
 
-  // =========================================================================
-  // 5. Đặt lại mật khẩu mới bằng OTP
-  // =========================================================================
   async resetPassword(dto: ResetPasswordDto) {
     const normalizedEmail = dto.email.trim().toLowerCase();
     this.logger.log(`[AUTH-RESET-PW] 🔄 Tiến hành đặt lại mật khẩu mới cho email: "${normalizedEmail}"`);
 
-    // 5.1 Xác thực mã OTP
     this.otpService.verifyPasswordResetOtp(normalizedEmail, dto.otp);
 
-    // 5.2 Tìm user trong DB
     const user = await this.prisma.users.findFirst({
       where: { email: normalizedEmail },
     });
@@ -268,10 +238,8 @@ export class AuthService {
       throw new NotFoundException('User account not found');
     }
 
-    // 5.3 Mã hóa mật khẩu mới
     const newPasswordHash = await bcrypt.hash(dto.newPassword, 10);
 
-    // 5.4 Cập nhật vào DB và thu hồi refresh token (đăng xuất khỏi tất cả phiên cũ)
     await this.prisma.users.update({
       where: { id: user.id },
       data: {
@@ -282,7 +250,6 @@ export class AuthService {
       },
     });
 
-    // 5.5 Xóa OTP sau khi đổi mật khẩu thành công
     this.otpService.clearPasswordResetOtp(normalizedEmail);
 
     this.logger.log(`[AUTH-RESET-PW] ✅ Đặt lại mật khẩu thành công cho User "${user.username}" (${user.email})`);
@@ -292,7 +259,6 @@ export class AuthService {
     };
   }
 
-  // Helper: Lấy tên skin 3D đang trang bị của người chơi
   private async getUserEquippedSkin(userId: string): Promise<string> {
     const record = await this.prisma.user_inventory.findFirst({
       where: {
@@ -325,9 +291,6 @@ export class AuthService {
     return 'reiny_default';
   }
 
-  // =========================================================================
-  // 6. Đăng nhập tài khoản (Bằng Username + Password)
-  // =========================================================================
   async login(dto: LoginDto, ipAddress?: string) {
     this.logger.log(`[AUTH-LOGIN] 👉 Yêu cầu đăng nhập từ username: "${dto.username}"`);
 
@@ -346,7 +309,6 @@ export class AuthService {
       throw new UnauthorizedException('Your account has been deactivated (InActive)');
     }
 
-    // So sánh mật khẩu
     const isPasswordValid = await bcrypt.compare(dto.password, user.password_hash);
     if (!isPasswordValid) {
       this.logger.warn(`[AUTH-LOGIN] ❌ Đăng nhập thất bại: Mật khẩu sai cho username "${dto.username}"`);
@@ -356,15 +318,12 @@ export class AuthService {
     const clientType = dto.clientType || 'game';
     const isGameClient = clientType === 'game';
 
-    // 1. Kiểm tra nếu tài khoản đang trong trận đấu (chỉ áp dụng chặn khi mở Game Client)
     if (isGameClient && user.is_in_match) {
-      // Đọc thời gian timeout từ file .env (mặc định 10 phút nếu không cấu hình)
       const timeoutMinutes = parseInt(this.configService.get<string>('MATCH_TIMEOUT_MINUTES') || '10', 10);
       const maxMatchDurationMs = timeoutMinutes * 60 * 1000;
       const now = Date.now();
       const startedAt = user.match_started_at ? new Date(user.match_started_at).getTime() : 0;
 
-      // Nếu không có thời gian bắt đầu (dữ liệu cũ bị kẹt) hoặc đã quá timeout -> Tự động giải phóng
       if (!user.match_started_at || (now - startedAt > maxMatchDurationMs)) {
         this.logger.warn(
           `[AUTH-LOGIN] 🔓 Giải phóng cờ is_in_match bị kẹt cho user "${dto.username}" (Started: ${user.match_started_at ?? 'N/A'}, Timeout: ${timeoutMinutes}m).`,
@@ -386,11 +345,9 @@ export class AuthService {
       }
     }
 
-    // 2. Tăng token_version CHỈ KHI là Game Client để vô hiệu hóa game client trước đó (Web không đá Game và Game không đá Web)
     const currentTokenVersion = user.token_version ?? 1;
     const newTokenVersion = isGameClient ? currentTokenVersion + 1 : currentTokenVersion;
 
-    // Sinh token mới kèm tokenVersion và clientType
     const tokens = await this.generateTokens(
       user.id,
       user.username,
@@ -431,9 +388,6 @@ export class AuthService {
     };
   }
 
-  // =========================================================================
-  // 7. Làm mới token (Refresh Token)
-  // =========================================================================
   async refreshToken(dto: RefreshTokenDto) {
     this.logger.log(`[AUTH-REFRESH] 🔄 Đang xác thực Refresh Token...`);
 
@@ -485,7 +439,6 @@ export class AuthService {
       }
     }
 
-    // Cấp cặp token mới giữ nguyên token_version hiện tại và clientType
     const currentTokenVersion = user.token_version ?? 1;
     const tokens = await this.generateTokens(
       user.id,
@@ -507,16 +460,11 @@ export class AuthService {
     };
   }
 
-  // =========================================================================
-  // 8. Đăng xuất
-  // =========================================================================
   async logout(userId: string, clientType: string = 'game') {
     this.logger.log(
       `[AUTH-LOGOUT] 🚪 Đang đăng xuất cho User ID: ${userId} (Platform: ${clientType})`,
     );
 
-    // Nếu đăng xuất từ Web (nạp tiền / portal):
-    // Chỉ đóng phiên trên Web, giữ nguyên token_version và refresh_token của Game Client
     if (clientType === 'web') {
       this.logger.log(
         `[AUTH-LOGOUT] ✅ Đăng xuất Web thành công cho User ID: ${userId} (Giữ nguyên phiên Game Client)`,
@@ -526,7 +474,6 @@ export class AuthService {
       };
     }
 
-    // Nếu đăng xuất từ Game Client: Thu hồi refresh_token và tăng token_version
     const user = await this.prisma.users.findUnique({
       where: { id: userId },
       select: { token_version: true },
@@ -550,9 +497,6 @@ export class AuthService {
     };
   }
 
-  // =========================================================================
-  // 9. Đổi mật khẩu (Khi đã đăng nhập)
-  // =========================================================================
   async changePassword(userId: string, dto: ChangePasswordDto) {
     this.logger.log(`[AUTH-PASSWORD] 🔒 Bắt đầu đổi mật khẩu cho User ID: ${userId}`);
 
@@ -604,9 +548,6 @@ export class AuthService {
   }
 
   
-  // =========================================================================
-  // 9. Tạo mã vé SSO đăng nhập nhanh từ Game (Hạn 60s, dùng 1 lần)
-  // =========================================================================
   async createSsoTicket(userId: string) {
     this.cleanExpiredSsoTickets();
 
@@ -624,7 +565,7 @@ export class AuthService {
     }
 
     const ticket = crypto.randomUUID();
-    const expiresInSeconds = 60; // 60 giây
+    const expiresInSeconds = 60;
     const expiresAt = Date.now() + expiresInSeconds * 1000;
 
     this.ssoTickets.set(ticket, {
@@ -642,9 +583,6 @@ export class AuthService {
     };
   }
 
-  // =========================================================================
-  // 10. Đăng nhập bằng mã vé SSO (Dành cho Web Frontend)
-  // =========================================================================
   async loginWithSsoTicket(ticket: string, ipAddress?: string) {
     this.cleanExpiredSsoTickets();
 
@@ -660,7 +598,6 @@ export class AuthService {
       throw new UnauthorizedException('SSO ticket has expired (valid for 60 seconds only)');
     }
 
-    // Xóa ticket ngay lập tức (Single Use)
     this.ssoTickets.delete(ticket);
 
     const user = await this.prisma.users.findUnique({
@@ -676,7 +613,6 @@ export class AuthService {
       throw new UnauthorizedException('Account has been deactivated');
     }
 
-    // Sinh token mới cho Web SSO (kế thừa token_version hiện tại, không tăng version để tránh đá Game Client)
     const currentTokenVersion = user.token_version ?? 1;
     const tokens = await this.generateTokens(
       user.id,
@@ -685,7 +621,6 @@ export class AuthService {
       currentTokenVersion,
       'web',
     );
-    // Lưu ý: Không ghi đè user.refresh_token trong DB để tránh làm vô hiệu hóa refresh token của Game Client
 
     this.logger.log(
       `[AUTH-SSO] ✅ Đăng nhập SSO thành công qua Web cho User "${user.username}" (Token Version: ${currentTokenVersion})`,
@@ -720,9 +655,6 @@ export class AuthService {
     };
   }
 
-  // =========================================================================
-  // Helper: Sinh accessToken và refreshToken
-  // =========================================================================
   private async generateTokens(
     userId: string,
     username: string,
@@ -735,7 +667,7 @@ export class AuthService {
     const accessExpiryMinutes =
       this.configService.get<number>('JWT_ACCESS_EXPIRY_MINUTES', 30);
     const refreshExpiryMinutes =
-      this.configService.get<number>('JWT_REFRESH_EXPIRY_MINUTES', 4320); // Mặc định 3 ngày (3 * 24 * 60 = 4320 phút)
+      this.configService.get<number>('JWT_REFRESH_EXPIRY_MINUTES', 4320);
 
     const accessSecret = this.configService.get<string>(
       'JWT_SECRET',
@@ -764,9 +696,6 @@ export class AuthService {
     };
   }
 
-  // =========================================================================
-  // Helper: Lưu refresh token vào database
-  // =========================================================================
   private async updateRefreshToken(
     userId: string,
     refreshToken: string,
@@ -792,7 +721,6 @@ export class AuthService {
     });
   }
 
-  // Helper: Ghi nhận đăng nhập hàng ngày (Mỗi user chỉ lưu 1 lần / ngày để tránh bloat data)
   private async recordDailyLogin(userId: string, ipAddress?: string) {
     try {
       const startOfDay = new Date();

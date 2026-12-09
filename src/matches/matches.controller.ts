@@ -32,9 +32,6 @@ import { Public } from '../auth/decorators/public.decorator';
 export class MatchesController {
   constructor(private readonly matchesService: MatchesService) {}
 
-  // =========================================================================
-  // Lấy cấu hình phần thưởng coin theo thứ hạng (Đọc động từ file .env)
-  // =========================================================================
   @Public()
   @Get('rewards-config')
   @ApiOperation({
@@ -46,9 +43,6 @@ export class MatchesController {
     return this.matchesService.getRewardsConfig();
   }
 
-  // =========================================================================
-  // Ghi nhận toàn bộ kết quả trận đấu khi kết thúc (Game Server hoặc Client)
-  // =========================================================================
   @Post('record')
   @Roles('game_server', 'admin', 'user')
   @ApiOperation({
@@ -61,9 +55,6 @@ export class MatchesController {
     return this.matchesService.recordCompletedMatch(dto);
   }
 
-  // =========================================================================
-  // Đánh dấu người chơi bắt đầu vào trận (Host / Client / Server)
-  // =========================================================================
   @Post('start')
   @Roles('game_server', 'admin', 'user')
   @ApiOperation({
@@ -74,9 +65,6 @@ export class MatchesController {
     return this.matchesService.setPlayersInMatch(body.userIds || []);
   }
 
-  // =========================================================================
-  // Giải phóng người chơi khi thoát trận hoặc hủy phòng
-  // =========================================================================
   @Post('clear')
   @Roles('game_server', 'admin', 'user')
   @ApiOperation({
@@ -87,9 +75,6 @@ export class MatchesController {
     return this.matchesService.clearPlayersInMatch(body.userIds || []);
   }
 
-  // =========================================================================
-  // 1. POST /api/matches - Tạo trận đấu mới (Game Server)
-  // =========================================================================
   @Post()
   @Roles('game_server', 'admin')
   @ApiOperation({
@@ -103,9 +88,6 @@ export class MatchesController {
     return this.matchesService.createMatch(dto);
   }
 
-  // =========================================================================
-  // 2. GET /api/matches/history - Xem lịch sử đấu của người chơi (đặt trước :matchId)
-  // =========================================================================
   @Get('history')
   @Roles('user', 'admin', 'game_server')
   @ApiOperation({
@@ -127,9 +109,6 @@ export class MatchesController {
     );
   }
 
-  // =========================================================================
-  // 3. POST /api/matches/{matchId}/result - Nộp kết quả trận đấu (Game Server)
-  // =========================================================================
   @Post(':matchId/result')
   @Roles('game_server', 'admin')
   @ApiOperation({
@@ -146,9 +125,6 @@ export class MatchesController {
     return this.matchesService.submitMatchResult(matchId, dto);
   }
 
-  // =========================================================================
-  // 4. GET /api/matches/{matchId} - Chi tiết một trận đấu
-  // =========================================================================
   @Get(':matchId')
   @Roles('user', 'admin', 'game_server')
   @ApiOperation({

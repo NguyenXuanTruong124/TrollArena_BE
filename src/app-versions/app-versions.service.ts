@@ -14,9 +14,6 @@ export class AppVersionsService {
 
   constructor(private readonly prisma: PrismaService) {}
 
-  // =========================================================================
-  // 1. POST /api/admin/app-versions - Tạo mới phiên bản ứng dụng
-  // =========================================================================
   async create(dto: CreateAppVersionDto) {
     const platform = dto.platform || 'all';
     this.logger.log(
@@ -57,9 +54,6 @@ export class AppVersionsService {
     return version;
   }
 
-  // =========================================================================
-  // 2. GET /api/admin/app-versions - Danh sách các phiên bản
-  // =========================================================================
   async findAll(
     page = 1,
     limit = 20,
@@ -117,9 +111,6 @@ export class AppVersionsService {
     };
   }
 
-  // =========================================================================
-  // 3. GET /api/admin/app-versions/{id} - Chi tiết phiên bản
-  // =========================================================================
   async findOne(id: number) {
     this.logger.log(`[VERSION-DETAIL] 🔍 Xem chi tiết phiên bản ID: ${id}`);
 
@@ -145,9 +136,6 @@ export class AppVersionsService {
     };
   }
 
-  // =========================================================================
-  // 4. PATCH /api/admin/app-versions/{id} - Cập nhật phiên bản
-  // =========================================================================
   async update(id: number, dto: UpdateAppVersionDto) {
     this.logger.log(`[VERSION-UPDATE] ✏️ Cập nhật phiên bản ID: ${id}`);
 
@@ -181,9 +169,6 @@ export class AppVersionsService {
     return updated;
   }
 
-  // =========================================================================
-  // 5. DELETE /api/admin/app-versions/{id} - Xóa phiên bản
-  // =========================================================================
   async remove(id: number) {
     this.logger.log(`[VERSION-DELETE] 🗑️ Yêu cầu xóa phiên bản ID: ${id}`);
 
@@ -207,9 +192,6 @@ export class AppVersionsService {
     };
   }
 
-  // =========================================================================
-  // 6. GET /api/app-versions/check-update - Kiểm tra cập nhật cho Client Unity
-  // =========================================================================
   async checkUpdate(
     component = 'client',
     platform = 'all',
@@ -219,7 +201,6 @@ export class AppVersionsService {
       `[VERSION-CHECK] 🔄 Client kiểm tra cập nhật (Component: ${component}, Platform: ${platform}, Current: ${currentVersion || 'None'})`,
     );
 
-    // Lấy phiên bản active mới nhất
     const latest = await this.prisma.app_versions.findFirst({
       where: {
         component: { equals: component, mode: 'insensitive' },

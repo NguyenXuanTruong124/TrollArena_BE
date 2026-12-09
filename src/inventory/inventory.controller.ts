@@ -30,7 +30,6 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 export class InventoryController {
   constructor(private readonly inventoryService: InventoryService) {}
 
-  // 1. GET /api/inventory - Lấy toàn bộ kho đồ
   @Get()
   @ApiOperation({ summary: 'Get player full inventory' })
   @ApiResponse({ status: 200, description: 'Get inventory successfully' })
@@ -38,7 +37,6 @@ export class InventoryController {
     return this.inventoryService.getInventory(user.userId);
   }
 
-  // 1b. GET /api/inventory/equipped - Lấy các vật phẩm đang trang bị (Get Equipped Items)
   @Get('equipped')
   @ApiOperation({
     summary: 'Get currently equipped items',
@@ -61,7 +59,6 @@ export class InventoryController {
     return this.inventoryService.getEquippedItems(targetUserId);
   }
 
-  // 2. PATCH /api/inventory/equip - Trang bị vật phẩm (đặt trước :categoryId)
   @Patch('equip')
   @ApiOperation({ summary: 'Equip item from inventory' })
   @ApiResponse({ status: 200, description: 'Equipped item successfully' })
@@ -73,7 +70,6 @@ export class InventoryController {
     return this.inventoryService.equipItem(user.userId, equipItemDto.itemId);
   }
 
-  // 3. PATCH /api/inventory/unequip - Tháo trang bị
   @Patch('unequip')
   @ApiOperation({ summary: 'Unequip item' })
   @ApiResponse({ status: 200, description: 'Unequipped item successfully' })
@@ -85,7 +81,6 @@ export class InventoryController {
     return this.inventoryService.unequipItem(user.userId, equipItemDto.itemId);
   }
 
-  // 4. GET /api/inventory/{CategoryId} - Lọc theo danh mục
   @Get(':categoryId')
   @ApiOperation({
     summary: 'Filter inventory by category (Get Owned Skins/Emotes/Weapons)',
