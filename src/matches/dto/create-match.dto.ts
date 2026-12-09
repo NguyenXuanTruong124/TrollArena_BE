@@ -42,7 +42,7 @@ export class CreateMatchDto {
 
   @ApiProperty({
     example: 'battle_royale',
-    description: 'Game mode (battle_royale, deathmatch, 2v2...)',
+    description: 'Chế độ chơi (battle_royale, deathmatch, 2v2...)',
     required: false,
     default: 'battle_royale',
   })
@@ -52,13 +52,13 @@ export class CreateMatchDto {
 
   @ApiProperty({
     type: [MatchPlayerDto],
-    description: 'Players participating in the match',
+    description: 'Danh sách người chơi tham gia trận đấu',
     example: [
       { userId: '123e4567-e89b-12d3-a456-426614174000', team: 'red' },
       { userId: '223e4567-e89b-12d3-a456-426614174001', team: 'blue' },
     ],
   })
-  @IsArray({ message: 'players must be an array of players' })
+  @IsArray({ message: 'players phải là một mảng danh sách người chơi' })
   @ValidateNested({ each: true })
   @Type(() => MatchPlayerDto)
   players: MatchPlayerDto[];

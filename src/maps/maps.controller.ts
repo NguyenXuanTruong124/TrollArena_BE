@@ -103,8 +103,8 @@ export class MapsController {
   constructor(private readonly mapsService: MapsService) {}
 
   @Get()
-  @ApiOperation({ summary: 'Get active maps' })
-  @ApiResponse({ status: 200, description: 'Maps retrieved successfully' })
+  @ApiOperation({ summary: 'Lấy danh sách các bản đồ đang mở hoạt động (Get Active Maps)' })
+  @ApiResponse({ status: 200, description: 'Lấy danh sách bản đồ thành công' })
   getActiveMaps() {
     return this.mapsService.getActiveMaps();
   }

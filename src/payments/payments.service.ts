@@ -1,4 +1,3 @@
-import { englishGemPackageName, englishGemPackageDescription } from '../common/utils/catalog-language';
 import {
   Injectable,
   NotFoundException,
@@ -68,12 +67,12 @@ export class PaymentsService implements OnModuleInit {
       if (count === 0) {
         this.logger.log('[GEM-PACKAGES-SEED] 🌱 Đang khởi tạo 6 gói nạp mẫu vào Database...');
         const defaultPackages = [
-          { name: 'Small Gem Pouch', amount_vnd: 10000, gem_amount: 50, description: 'Get 50 Gems for 10,000 VND' },
-          { name: 'Medium Gem Pouch', amount_vnd: 20000, gem_amount: 110, description: 'Get 110 Gems for 20,000 VND' },
-          { name: 'Bronze Gem Chest', amount_vnd: 50000, gem_amount: 300, description: 'Get 300 Gems for 50,000 VND' },
-          { name: 'Silver Gem Chest', amount_vnd: 100000, gem_amount: 650, description: 'Get 650 Gems for 100,000 VND' },
-          { name: 'Gold Gem Chest', amount_vnd: 200000, gem_amount: 1400, description: 'Get 1400 Gems for 200,000 VND' },
-          { name: 'Royal Gem Treasury', amount_vnd: 500000, gem_amount: 4000, description: 'Get 4000 Gems for 500,000 VND' },
+          { name: 'Túi Gems Nhỏ', amount_vnd: 10000, gem_amount: 50, description: 'Nạp 10.000đ nhận 50 Gems' },
+          { name: 'Túi Gems Vừa', amount_vnd: 20000, gem_amount: 110, description: 'Nạp 20.000đ nhận 110 Gems' },
+          { name: 'Rương Gems Đồng', amount_vnd: 50000, gem_amount: 300, description: 'Nạp 50.000đ nhận 300 Gems' },
+          { name: 'Rương Gems Bạc', amount_vnd: 100000, gem_amount: 650, description: 'Nạp 100.000đ nhận 650 Gems' },
+          { name: 'Rương Gems Vàng', amount_vnd: 200000, gem_amount: 1400, description: 'Nạp 200.000đ nhận 1400 Gems' },
+          { name: 'Kho Báu Gems Hoàng Gia', amount_vnd: 500000, gem_amount: 4000, description: 'Nạp 500.000đ nhận 4000 Gems' },
         ];
 
         for (const pkg of defaultPackages) {
@@ -101,11 +100,11 @@ export class PaymentsService implements OnModuleInit {
         return {
           packages: dbPackages.map((p: any) => ({
             id: p.id,
-            name: englishGemPackageName(p.name),
+            name: p.name,
             amountVnd: p.amount_vnd,
             totalGems: p.gem_amount,
             gemAmount: p.gem_amount,
-            description: englishGemPackageDescription(p.description),
+            description: p.description || '',
             isActive: p.is_active,
           })),
           conversionRateText: 'Select a top-up package to receive the corresponding amount of Gems',

@@ -61,13 +61,13 @@ export class RecordCompletedMatchDto {
   @IsOptional()
   endTime?: Date;
 
-  @ApiPropertyOptional({ description: 'Match duration in seconds' })
+  @ApiPropertyOptional({ description: 'Thời lượng trận đấu tính bằng giây' })
   @IsOptional()
   @IsInt()
   durationSeconds?: number;
 
   @ApiProperty({
-    description: 'Player results for the match',
+    description: 'Danh sách kết quả người chơi trong trận',
     type: [RecordPlayerResultDto],
   })
   @IsArray()
