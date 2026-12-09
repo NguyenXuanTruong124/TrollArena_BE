@@ -14,9 +14,6 @@ export class MapsService {
 
   constructor(private readonly prisma: PrismaService) {}
 
-  // =========================================================================
-  // 1. POST /api/admin/maps - Tạo mới bản đồ (Create Map - Admin)
-  // =========================================================================
   async createMap(dto: CreateMapDto) {
     this.logger.log(`[MAP-CREATE] 🗺️ Tạo bản đồ mới: "${dto.name}" (Code: ${dto.code})`);
 
@@ -43,9 +40,6 @@ export class MapsService {
     return map;
   }
 
-  // =========================================================================
-  // 2. GET /api/admin/maps - Danh sách bản đồ quản lý (Get Maps - Admin)
-  // =========================================================================
   async getAdminMaps(page = 1, limit = 20, search?: string, isActive?: boolean) {
     this.logger.log(
       `[MAPS-ADMIN] 🗺️ Lấy danh sách bản đồ (Page: ${page}, Search: "${search || ''}", Active: ${isActive ?? 'Tất cả'})`,
@@ -100,9 +94,6 @@ export class MapsService {
     };
   }
 
-  // =========================================================================
-  // 3. GET /api/maps - Lấy danh sách bản đồ đang mở hoạt động (Client / Unity)
-  // =========================================================================
   async getActiveMaps() {
     this.logger.log(`[MAPS-ACTIVE] 🎮 Lấy danh sách các bản đồ đang hoạt động`);
 
@@ -122,9 +113,6 @@ export class MapsService {
     return maps;
   }
 
-  // =========================================================================
-  // 4. GET /api/admin/maps/{mapId} - Chi tiết bản đồ
-  // =========================================================================
   async getMapDetail(mapId: number) {
     this.logger.log(`[MAP-DETAIL] 🔍 Xem chi tiết bản đồ ID: ${mapId}`);
 
@@ -154,9 +142,6 @@ export class MapsService {
     };
   }
 
-  // =========================================================================
-  // 5. PATCH /api/admin/maps/{mapId} - Cập nhật bản đồ (Update Map - Admin)
-  // =========================================================================
   async updateMap(mapId: number, dto: UpdateMapDto) {
     this.logger.log(`[MAP-UPDATE] ✏️ Cập nhật bản đồ ID: ${mapId}`);
 
@@ -193,9 +178,6 @@ export class MapsService {
     return updated;
   }
 
-  // =========================================================================
-  // 6. DELETE /api/admin/maps/{mapId} - Xóa / Vô hiệu hóa bản đồ (Delete Map - Admin)
-  // =========================================================================
   async deleteMap(mapId: number) {
     this.logger.log(`[MAP-DELETE] 🗑️ Yêu cầu xóa bản đồ ID: ${mapId}`);
 
@@ -208,13 +190,11 @@ export class MapsService {
       throw new NotFoundException(`Map not found with ID: ${mapId}`);
     }
 
-    // Kiểm tra xem đã có trận đấu nào diễn ra trên map này chưa
     const matchCount = await this.prisma.matches.count({
       where: { map_id: mapId },
     });
 
     if (matchCount > 0) {
-      // Đã có trận đấu -> Soft delete (Vô hiệu hóa) để giữ toàn vẹn lịch sử trận đấu
       const deactivated = await this.prisma.maps.update({
         where: { id: mapId },
         data: { is_active: false },
@@ -230,7 +210,6 @@ export class MapsService {
       };
     }
 
-    // Chưa có trận đấu nào -> Xóa vĩnh viễn
     await this.prisma.maps.delete({
       where: { id: mapId },
     });

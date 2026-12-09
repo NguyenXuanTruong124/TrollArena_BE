@@ -20,7 +20,6 @@ export class AdminService {
 
   constructor(private readonly prisma: PrismaService) { }
 
-  // 1. GET /api/admin/users - Danh sách người chơi
   async getUsers(page = 1, limit = 20, search?: string, status?: string) {
     this.logger.log(
       `[ADMIN-USERS] 👥 Lấy danh sách người chơi (Page: ${page}, Limit: ${limit}, Search: "${search || ''}")`,
@@ -78,7 +77,6 @@ export class AdminService {
     };
   }
 
-  // 2. GET /api/admin/users/{userId} - Chi tiết hồ sơ người chơi
   async getUserProfile(userId: string) {
     this.logger.log(`[ADMIN-USER-DETAIL] 🔍 Tra cứu chi tiết người chơi ID: ${userId}`);
 
@@ -127,7 +125,6 @@ export class AdminService {
     };
   }
 
-  // 3. PATCH /api/admin/users/{userId}/status - Cập nhật trạng thái (Active / Banned / Suspended)
   async updateUserStatus(userId: string, dto: UpdateUserStatusDto) {
     this.logger.log(
       `[ADMIN-USER-STATUS] ⚖️ Cập nhật trạng thái User ID: ${userId} -> "${dto.status}"`,
@@ -142,7 +139,6 @@ export class AdminService {
       throw new NotFoundException('Player not found');
     }
 
-    // Chuẩn hóa trạng thái thành 'Active' hoặc 'InActive'
     const normalizedStatus =
       dto.status.toLowerCase() === 'active' ? 'Active' : 'InActive';
     const isInactive = normalizedStatus === 'InActive';
@@ -177,12 +173,10 @@ export class AdminService {
     };
   }
 
-  // 4. POST /api/admin/categories - Tạo danh mục vật phẩm
   async createCategory(dto: CreateCategoryDto) {
     const cleanName = dto.name.trim();
     this.logger.log(`[ADMIN-CATEGORY] 📁 Tạo danh mục mới: "${cleanName}"`);
 
-    // Kiểm tra tên danh mục đã tồn tại chưa (không phân biệt hoa/thường)
     const existing = await this.prisma.categories.findFirst({
       where: {
         name: { equals: cleanName, mode: 'insensitive' },
@@ -206,7 +200,6 @@ export class AdminService {
     return category;
   }
 
-  // 5. PATCH /api/admin/categories/{categoryId} - Cập nhật danh mục
   async updateCategory(categoryId: string, dto: UpdateCategoryDto) {
     this.logger.log(`[ADMIN-CATEGORY] ✏️ Cập nhật danh mục ID: ${categoryId}`);
 
@@ -222,7 +215,6 @@ export class AdminService {
     let cleanName: string | undefined;
     if (dto.name !== undefined) {
       cleanName = dto.name.trim();
-      // Kiểm tra tên mới có bị trùng với danh mục khác không
       const duplicate = await this.prisma.categories.findFirst({
         where: {
           name: { equals: cleanName, mode: 'insensitive' },
@@ -249,14 +241,12 @@ export class AdminService {
     return updated;
   }
 
-  // 6. POST /api/admin/items - Tạo vật phẩm mới trong Shop
   async createItem(dto: CreateItemDto) {
     const cleanName = dto.name.trim();
     this.logger.log(
       `[ADMIN-ITEM] 🎁 Tạo vật phẩm mới: "${cleanName}" | Giá: ${dto.price} ${dto.currencyType || 'coins'}`,
     );
 
-    // Kiểm tra tên vật phẩm đã tồn tại chưa (không phân biệt hoa/thường)
     const existing = await this.prisma.items.findFirst({
       where: {
         name: { equals: cleanName, mode: 'insensitive' },
@@ -292,7 +282,6 @@ export class AdminService {
     return item;
   }
 
-  // 7. PATCH /api/admin/items/{itemId} - Cập nhật thông tin vật phẩm
   async updateItem(itemId: string, dto: UpdateItemDto) {
     this.logger.log(`[ADMIN-ITEM] ✏️ Cập nhật vật phẩm ID: ${itemId}`);
 
@@ -308,7 +297,6 @@ export class AdminService {
     let cleanName: string | undefined;
     if (dto.name !== undefined) {
       cleanName = dto.name.trim();
-      // Kiểm tra tên mới có bị trùng với vật phẩm khác không
       const duplicate = await this.prisma.items.findFirst({
         where: {
           name: { equals: cleanName, mode: 'insensitive' },
@@ -347,7 +335,6 @@ export class AdminService {
     return updated;
   }
 
-  // 8. DELETE /api/admin/items/{itemId} - Vô hiệu hóa vật phẩm (Disable Item)
   async disableItem(itemId: string) {
     this.logger.log(`[ADMIN-ITEM] 🚫 Vô hiệu hóa vật phẩm ID: ${itemId}`);
 
@@ -373,7 +360,6 @@ export class AdminService {
     };
   }
 
-  // 9. GET /api/admin/payments - Lịch sử giao dịch nạp tiền
   async getTransactions(page = 1, limit = 20, search?: string, status?: string) {
     this.logger.log(`[ADMIN-PAYMENTS] 💳 Lấy danh sách giao dịch nạp tiền (Page: ${page}, Limit: ${limit}, Search: "${search || ''}", Status: "${status || ''}")`);
 
@@ -433,7 +419,6 @@ export class AdminService {
     };
   }
 
-  // 9b. GET /api/admin/purchases - Lịch sử mua vật phẩm Shop toàn hệ thống
   async getShopPurchases(
     page = 1,
     limit = 20,
@@ -528,7 +513,6 @@ export class AdminService {
     };
   }
 
-  // 10. GET /api/admin/matches - Lịch sử trận đấu
   async getMatchHistory(page = 1, limit = 20, search?: string, status?: string, order: 'desc' | 'asc' = 'desc') {
     this.logger.log(`[ADMIN-MATCHES] 🏆 Lấy lịch sử các trận đấu (Page: ${page}, Limit: ${limit}, Order: ${order})`);
 
@@ -596,27 +580,21 @@ export class AdminService {
     };
   }
 
-  // 11. GET /api/admin/analytics/overview - Thống kê tổng quan Doanh thu & Người dùng đăng nhập
   async getAnalyticsOverview() {
     this.logger.log(`[ADMIN-ANALYTICS] 📊 Đang tổng hợp dữ liệu thống kê doanh thu và người dùng (Ngày / Tháng / Năm)...`);
 
     const now = new Date();
     const currentYear = now.getFullYear();
 
-    // Mốc 00:00:00 hôm nay
     const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
 
-    // Mốc 00:00:00 ngày đầu tháng này
     const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
 
-    // Mốc 00:00:00 ngày đầu tháng trước
     const startOfLastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1, 0, 0, 0, 0);
     const endOfLastMonth = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59, 999);
 
-    // Mốc đầu năm nay
     const startOfYear = new Date(currentYear, 0, 1, 0, 0, 0, 0);
 
-    // 1. DOANH THU (Từ bảng payments với status = 'completed')
     const allCompletedPayments = await this.prisma.payments.findMany({
       where: { status: 'completed' },
       select: { amount: true, created_at: true },
@@ -639,12 +617,10 @@ export class AdminService {
     const totalRevenue = allCompletedPayments.reduce((sum, p) => sum + Number(p.amount), 0);
     const totalTransactions = allCompletedPayments.length;
 
-    // Tỉ lệ tăng trưởng so với tháng trước (%)
     const growthPercent = lastMonthRevenue > 0
       ? Number((((monthRevenue - lastMonthRevenue) / lastMonthRevenue) * 100).toFixed(1))
       : (monthRevenue > 0 ? 100 : 0);
 
-    // 2. NGƯỜI DÙNG & ĐĂNG NHẬP
     const [allLogs, totalUsers, newUsersToday, newUsersThisMonth] = await Promise.all([
       this.prisma.audit_logs.findMany({
         where: { action: 'USER_LOGIN' },
@@ -666,7 +642,6 @@ export class AdminService {
     const todayActiveUsers = new Set(todayLogs.map(l => l.actor_id).filter(Boolean)).size;
     const monthActiveUsers = new Set(monthLogs.map(l => l.actor_id).filter(Boolean)).size;
 
-    // 3. THỐNG KÊ THEO NGÀY (14 ngày gần nhất)
     const dailyStats: any[] = [];
     const dayNames = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
 
@@ -698,7 +673,6 @@ export class AdminService {
       });
     }
 
-    // 4. THỐNG KÊ THEO THÁNG (12 tháng của năm hiện tại)
     const monthlyStats: any[] = [];
     for (let m = 0; m < 12; m++) {
       const mStart = new Date(currentYear, m, 1, 0, 0, 0, 0);
@@ -724,7 +698,6 @@ export class AdminService {
       });
     }
 
-    // 5. THỐNG KÊ THEO NĂM (3 năm gần nhất: 2 năm trước đến năm nay)
     const yearlyStats: any[] = [];
     const minYear = Math.min(
       currentYear - 2,
@@ -767,16 +740,16 @@ export class AdminService {
         growthPercent,
       },
       users: {
-        todayActiveUsers, // DAU
-        monthActiveUsers, // MAU
+        todayActiveUsers,
+        monthActiveUsers,
         totalUsers,
         newUsersToday,
         newUsersThisMonth,
       },
       currentYear,
-      dailyStats,   // 14 ngày gần nhất
-      monthlyStats, // 12 tháng năm nay
-      yearlyStats,  // Theo năm
+      dailyStats,
+      monthlyStats,
+      yearlyStats,
     };
   }
 
@@ -794,9 +767,6 @@ export class AdminService {
     return { deletedCount: deleted.count };
   }
 
-  // =========================================================================
-  // CRUD Quản lý gói nạp Gems (gem_packages)
-  // =========================================================================
   async getGemPackages(search?: string, status?: string) {
     this.logger.log(`[ADMIN-GEM-PACKAGES] 💎 Lấy danh sách gói nạp (Search: "${search || ''}", Status: "${status || ''}")`);
 

@@ -18,16 +18,13 @@ import { ServerManagerModule } from './server-manager/server-manager.module';
 
 @Module({
   imports: [
-    // 1. ConfigModule load .env toàn cục
     ConfigModule.forRoot({
       isGlobal: true,
       envFilePath: '.env',
     }),
 
-    // 2. Prisma Database Module toàn cục
     PrismaModule,
 
-    // 3. Feature Modules
     AuthModule,
     UsersModule,
     AdminModule,

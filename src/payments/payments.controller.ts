@@ -30,9 +30,6 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 export class PaymentsController {
   constructor(private readonly paymentsService: PaymentsService) {}
 
-  // =========================================================================
-  // 1. GET /api/payments/packages - Xem danh sách các gói nạp Gems
-  // =========================================================================
   @Get('packages')
   @ApiOperation({
     summary: 'Get Gem Packages',
@@ -43,9 +40,6 @@ export class PaymentsController {
     return this.paymentsService.getGemPackages();
   }
 
-  // =========================================================================
-  // 2. POST /api/payments - Tạo đơn nạp tiền & Link thanh toán PayOS (Trọn gói)
-  // =========================================================================
   @Post()
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth('jwt')
@@ -59,9 +53,6 @@ export class PaymentsController {
     return this.paymentsService.createPayment(user.userId, dto);
   }
 
-  // =========================================================================
-  // 3. POST /api/payments/webhook - Nhận thông báo giao dịch từ PayOS
-  // =========================================================================
   @Post('webhook')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
@@ -75,9 +66,6 @@ export class PaymentsController {
     return this.paymentsService.handleWebhook(webhookBody);
   }
 
-  // =========================================================================
-  // 4. GET /api/payments/history - Lịch sử giao dịch nạp tiền của người chơi
-  // =========================================================================
   @Get('history')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth('jwt')
@@ -100,9 +88,6 @@ export class PaymentsController {
     );
   }
 
-  // =========================================================================
-  // 5. GET /api/payments/{transactionId} - Tra cứu chi tiết đơn nạp
-  // =========================================================================
   @Get(':transactionId')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth('jwt')
@@ -120,9 +105,6 @@ export class PaymentsController {
     return this.paymentsService.getPaymentDetail(user.userId, transactionId);
   }
 
-  // =========================================================================
-  // 6. POST /api/payments/{orderCode}/cancel - Người chơi hoặc Admin hủy đơn nạp
-  // =========================================================================
   @Post(':orderCode/cancel')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth('jwt')
@@ -142,9 +124,6 @@ export class PaymentsController {
     return this.paymentsService.cancelPayment(user.userId, orderCode, isAdmin);
   }
 
-  // =========================================================================
-  // Helper: Đăng ký Webhook URL với PayOS (Dành cho Admin)
-  // =========================================================================
   @Post('confirm-webhook')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('admin')

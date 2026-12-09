@@ -22,9 +22,6 @@ import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 
-// ==========================================
-// 1. GET /api/categories - Categories in Shop
-// ==========================================
 @ApiTags('Shop')
 @Controller('categories')
 export class CategoriesController {
@@ -40,9 +37,6 @@ export class CategoriesController {
   }
 }
 
-// ==========================================
-// 2. GET /api/items - Items for sale in Shop
-// ==========================================
 @ApiTags('Shop')
 @Controller('items')
 export class ItemsController {
@@ -83,9 +77,6 @@ export class ItemsController {
   }
 }
 
-// ==========================================
-// 3. POST /api/shop - Purchase transactions
-// ==========================================
 @ApiTags('Shop')
 @Controller('shop')
 @UseGuards(JwtAuthGuard, RolesGuard)

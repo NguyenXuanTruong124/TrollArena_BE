@@ -22,7 +22,6 @@ export class PrismaExceptionFilter implements ExceptionFilter {
     this.logger.error(`[DB-ERROR ${exception.code}] ${exception.message}`);
 
     switch (exception.code) {
-      // 1. Unique constraint violation
       case 'P2002': {
         status = HttpStatus.CONFLICT;
         const target = (exception.meta?.target as string[])?.join(', ') || 'field';
@@ -30,7 +29,6 @@ export class PrismaExceptionFilter implements ExceptionFilter {
         break;
       }
 
-      // 2. Foreign key constraint violation
       case 'P2003': {
         status = HttpStatus.BAD_REQUEST;
         const fieldName = String(exception.meta?.field_name || '');
@@ -46,21 +44,18 @@ export class PrismaExceptionFilter implements ExceptionFilter {
         break;
       }
 
-      // 3. Invalid UUID or column data format
       case 'P2023': {
         status = HttpStatus.BAD_REQUEST;
         message = 'Invalid ID format (valid UUID required)';
         break;
       }
 
-      // 4. Record not found to update/delete
       case 'P2025': {
         status = HttpStatus.NOT_FOUND;
         message = (exception.meta?.cause as string) || 'Requested record not found';
         break;
       }
 
-      // 5. Value exceeds maximum column length
       case 'P2000': {
         status = HttpStatus.BAD_REQUEST;
         message = 'Input value exceeds maximum allowed column length';
@@ -69,7 +64,6 @@ export class PrismaExceptionFilter implements ExceptionFilter {
 
       default: {
         status = HttpStatus.INTERNAL_SERVER_ERROR;
-        // Strip internal file paths for clean error messages
         const cleanMsg = exception.message
           .split('\n')
           .filter((line) => !line.trim().startsWith('in ') && !line.includes('\\src\\') && !line.includes('/src/'))

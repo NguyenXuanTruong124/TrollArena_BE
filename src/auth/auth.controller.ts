@@ -35,11 +35,6 @@ import { CurrentUser } from './decorators/current-user.decorator';
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
-  // =========================================================================
-  // 1. Luồng Đăng ký tài khoản với OTP
-  // =========================================================================
-
-  // 1.1 POST /api/auth/register
   @Post('register')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
@@ -59,7 +54,6 @@ export class AuthController {
     return this.authService.register(registerDto);
   }
 
-  // 1.2 POST /api/auth/verify-otp
   @Post('verify-otp')
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({
@@ -79,7 +73,6 @@ export class AuthController {
     return this.authService.verifyOtp(verifyOtpDto);
   }
 
-  // 1.3 POST /api/auth/resend-otp
   @Post('resend-otp')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
@@ -99,11 +92,6 @@ export class AuthController {
     return this.authService.resendOtp(resendOtpDto);
   }
 
-  // =========================================================================
-  // 2. Luồng Quên & Đặt lại mật khẩu (Password Reset)
-  // =========================================================================
-
-  // 2.1 POST /api/auth/request-password-reset
   @Post('request-password-reset')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
@@ -123,7 +111,6 @@ export class AuthController {
     return this.authService.requestPasswordReset(requestDto);
   }
 
-  // 2.2 POST /api/auth/reset-password
   @Post('reset-password')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
@@ -147,11 +134,6 @@ export class AuthController {
     return this.authService.resetPassword(resetDto);
   }
 
-  // =========================================================================
-  // 3. Luồng Đăng nhập, Refresh Token & Đăng xuất
-  // =========================================================================
-
-  // 3.1 POST /api/auth/login
   @Post('login')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
@@ -165,7 +147,6 @@ export class AuthController {
     return this.authService.login(loginDto, ip);
   }
 
-  // 3.2 POST /api/auth/refresh-token
   @Post('refresh-token')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
@@ -177,7 +158,6 @@ export class AuthController {
     return this.authService.refreshToken(refreshTokenDto);
   }
 
-  // 3.3 POST /api/auth/logout
   @Post('logout')
   @HttpCode(HttpStatus.OK)
   @UseGuards(JwtAuthGuard, RolesGuard)
@@ -190,7 +170,6 @@ export class AuthController {
     return this.authService.logout(user.userId, user.clientType);
   }
 
-  // 3.5 GET /api/auth/session-check
   @Get('session-check')
   @HttpCode(HttpStatus.OK)
   @UseGuards(JwtAuthGuard)
@@ -202,7 +181,6 @@ export class AuthController {
     return { valid: true };
   }
 
-  // 3.4 PATCH /api/auth/change-password
   @Patch('change-password')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('user', 'admin')
@@ -220,11 +198,6 @@ export class AuthController {
     return this.authService.changePassword(user.userId, changePasswordDto);
   }
 
-  // =========================================================================
-  // 4. Luồng Single Sign-On (SSO) từ Game sang Web
-  // =========================================================================
-
-  // 4.1 POST /api/auth/sso-ticket (Game gọi để xin vé 60s chuyển sang Web)
   @Post('sso-ticket')
   @HttpCode(HttpStatus.OK)
   @UseGuards(JwtAuthGuard, RolesGuard)
@@ -239,7 +212,6 @@ export class AuthController {
     return this.authService.createSsoTicket(user.userId);
   }
 
-  // 4.2 POST /api/auth/sso-login (Web gọi để đổi vé lấy token và đăng nhập tự động)
   @Post('sso-login')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({

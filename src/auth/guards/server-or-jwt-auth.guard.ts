@@ -29,13 +29,11 @@ export class ServerOrJwtAuthGuard extends AuthGuard('jwt') {
       'trollarena_secure_cleanup_token_2026',
     );
 
-    // Nếu gửi kèm server token chính xác (dành cho Dedicated Game Server)
     if (serverToken && expectedToken && serverToken === expectedToken) {
       req.user = { userId: 'game_server', role: 'game_server' };
       return true;
     }
 
-    // Nếu không có server token thì xác thực qua JWT Bearer token bình thường
     return super.canActivate(context);
   }
 }

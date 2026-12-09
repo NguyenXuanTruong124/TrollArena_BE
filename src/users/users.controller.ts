@@ -20,9 +20,6 @@ import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 
-// ==========================================
-// 1. Tag: Currency (Ví tiền của người chơi)
-// ==========================================
 @ApiTags('Currency')
 @Controller('users')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -30,7 +27,6 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 export class WalletController {
   constructor(private readonly usersService: UsersService) {}
 
-  // GET /api/users/me/wallet (Role: User)
   @Get('me/wallet')
   @Roles('user', 'admin')
   @ApiOperation({
@@ -44,9 +40,6 @@ export class WalletController {
   }
 }
 
-// ==========================================
-// 2. Tag: User (Hồ sơ người chơi & Quản trị)
-// ==========================================
 @ApiTags('User')
 @Controller('users')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -54,7 +47,6 @@ export class WalletController {
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
-  // 2.1 GET /api/users/me (Role: User, Admin) - TỰ ĐỘNG XEM CỦA CHÍNH MÌNH
   @Get('me')
   @Roles('user', 'admin')
   @ApiOperation({
@@ -68,8 +60,6 @@ export class UsersController {
     return this.usersService.getMyProfile(user.userId);
   }
 
-
-  // 2.3 PATCH /api/users/{userId} (Role: User) - CẬP NHẬT THEO USERID
   @Patch(':userId')
   @Roles('user', 'admin')
   @ApiOperation({

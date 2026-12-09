@@ -12,7 +12,6 @@ export class InventoryService {
 
   constructor(private readonly prisma: PrismaService) {}
 
-  // 1. GET /api/inventory - Lấy toàn bộ kho đồ của người chơi
   async getInventory(userId: string) {
     this.logger.log(`[INVENTORY] 🎒 Lấy danh sách kho đồ cho User ID: ${userId}`);
 
@@ -37,7 +36,6 @@ export class InventoryService {
     return inventory;
   }
 
-  // 1b. GET /api/inventory/equipped - Lấy các vật phẩm đang được trang bị
   async getEquippedItems(userId: string) {
     this.logger.log(`[INVENTORY-EQUIPPED] 🛡️ Lấy danh sách trang bị đang mặc của User ID: ${userId}`);
 
@@ -65,7 +63,6 @@ export class InventoryService {
     return equipped;
   }
 
-  // Internal Service: Validate Item Ownership (Xác thực quyền sở hữu vật phẩm)
   async validateItemOwnership(userId: string, itemId: string): Promise<boolean> {
     this.logger.log(`[INVENTORY-VALIDATE] 🔍 Kiểm tra quyền sở hữu vật phẩm ${itemId} của User ID: ${userId}`);
 
@@ -83,7 +80,6 @@ export class InventoryService {
     return isOwned;
   }
 
-  // 2. GET /api/inventory/{CategoryId} - Lọc kho đồ theo danh mục (Skins, Emotes,...)
   async getInventoryByCategory(userId: string, categoryId: string) {
     this.logger.log(
       `[INVENTORY-CATEGORY] 🎒 Lọc kho đồ cho User ID: ${userId} theo Category ID: ${categoryId}`,
@@ -113,11 +109,9 @@ export class InventoryService {
     return inventory;
   }
 
-  // 3. PATCH /api/inventory/equip - Trang bị vật phẩm
   async equipItem(userId: string, itemId: string) {
     this.logger.log(`[INVENTORY-EQUIP] ⚔️ User ${userId} muốn trang bị vật phẩm: ${itemId}`);
 
-    // 0. Trường hợp đặc biệt: Trang bị lại skin nhân vật mặc định (reiny_default)
     if (itemId && itemId.trim().toLowerCase() === 'reiny_default') {
       const equippedSkins = await this.prisma.user_inventory.findMany({
         where: {
@@ -174,7 +168,6 @@ export class InventoryService {
       };
     }
 
-    // 1. Kiểm tra vật phẩm trong kho đồ (kèm category trong 1 truy vấn duy nhất)
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(itemId);
     const inventoryItem = await this.prisma.user_inventory.findFirst({
       where: {
@@ -206,7 +199,6 @@ export class InventoryService {
       catName.includes('skin') ||
       catName.includes('trang phục');
 
-    // 2. Tìm nhanh các món đang trang bị của user (chỉ quét các món is_equipped = true, thường chỉ 1-2 món)
     const equippedRecords = await this.prisma.user_inventory.findMany({
       where: {
         user_id: userId,
@@ -224,7 +216,6 @@ export class InventoryService {
       },
     });
 
-    // Lọc trong bộ nhớ (0ms): món nào cùng danh mục hoặc cùng là skin nhân vật thì cần tháo
     const idsToUnequip = equippedRecords
       .filter((rec) => {
         if (categoryId && rec.items?.category_id === categoryId) return true;
@@ -233,7 +224,6 @@ export class InventoryService {
       })
       .map((rec) => rec.id);
 
-    // 3. Thực thi transaction ngắn gọn (chỉ gồm updateMany tháo đồ cũ + update kích hoạt món mới)
     const result = await this.prisma.$transaction(
       async (tx) => {
         if (idsToUnequip.length > 0) {
@@ -272,11 +262,9 @@ export class InventoryService {
     };
   }
 
-  // 4. PATCH /api/inventory/unequip - Gỡ trang bị
   async unequipItem(userId: string, itemId: string) {
     this.logger.log(`[INVENTORY-UNEQUIP] 🛡️ User ${userId} muốn tháo trang bị vật phẩm: ${itemId}`);
 
-    // Kiểm tra vật phẩm có trong kho đồ không (hỗ trợ cả item_id và user_inventory.id)
     const inventoryItem = await this.prisma.user_inventory.findFirst({
       where: {
         user_id: userId,

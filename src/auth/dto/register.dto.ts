@@ -49,5 +49,4 @@ export class RegisterDto {
   displayName?: string;
 }
 
-// Alias to support RegisterUserDto naming standard
 export { RegisterDto as RegisterUserDto };

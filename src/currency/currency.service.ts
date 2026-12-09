@@ -12,13 +12,9 @@ export class CurrencyService {
 
   constructor(private readonly prisma: PrismaService) {}
 
-  // =========================================================================
-  // Internal Service: Lấy số dư ví của người chơi (Tự tạo nếu chưa có)
-  // =========================================================================
   async getBalance(userId: string) {
     this.logger.log(`[CURRENCY-BALANCE] 💰 Lấy số dư ví cho User ID: ${userId}`);
 
-    // Kiểm tra user có tồn tại không
     const user = await this.prisma.users.findUnique({
       where: { id: userId },
       select: { id: true, username: true, display_name: true },
@@ -55,9 +51,6 @@ export class CurrencyService {
     };
   }
 
-  // =========================================================================
-  // Internal Service: Kiểm tra xem người chơi có đủ tiền hay không
-  // =========================================================================
   async hasEnough(
     userId: string,
     amount: number,
@@ -75,9 +68,6 @@ export class CurrencyService {
     return currentBalance >= amount;
   }
 
-  // =========================================================================
-  // Internal Service: Cộng tiền vào ví (Add / Grant Currency)
-  // =========================================================================
   async addCurrency(
     userId: string,
     amount: number,
@@ -92,7 +82,6 @@ export class CurrencyService {
       throw new BadRequestException('Amount to add must be greater than 0');
     }
 
-    // Đảm bảo user tồn tại
     const user = await this.prisma.users.findUnique({
       where: { id: userId },
       select: { id: true, username: true },
@@ -138,9 +127,6 @@ export class CurrencyService {
     };
   }
 
-  // =========================================================================
-  // Internal Service: Trừ tiền trong ví (Deduct Currency)
-  // =========================================================================
   async deductCurrency(
     userId: string,
     amount: number,
@@ -199,9 +185,6 @@ export class CurrencyService {
     };
   }
 
-  // =========================================================================
-  // Internal Service: Chuyển tiền giữa 2 người chơi (Transfer Currency)
-  // =========================================================================
   async transferCurrency(
     fromUserId: string,
     toUserId: string,
@@ -236,7 +219,6 @@ export class CurrencyService {
         );
       }
 
-      // Trừ người gửi
       const updatedSender = await tx.wallets.update({
         where: { user_id: fromUserId },
         data: {
@@ -247,7 +229,6 @@ export class CurrencyService {
         },
       });
 
-      // Cộng người nhận
       const updatedReceiver = await tx.wallets.upsert({
         where: { user_id: toUserId },
         update: {
