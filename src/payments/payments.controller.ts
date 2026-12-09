@@ -92,12 +92,12 @@ export class PaymentsController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth('jwt')
   @ApiOperation({
-    summary: 'Tra cứu chi tiết đơn nạp (Get Payment Detail)',
-    description: 'Tra cứu theo transactionId (UUID) hoặc orderCode (mã đơn hàng PayOS). Nếu đơn đang pending mà PayOS đã báo PAID, hệ thống tự động đồng bộ và cộng Gems ngay lập tức',
+    summary: 'Get payment details',
+    description: 'Look up a transaction UUID or PayOS order code. Pending orders confirmed as PAID are synchronized and Gems are credited automatically.',
   })
-  @ApiParam({ name: 'transactionId', description: 'UUID của giao dịch hoặc mã đơn hàng orderCode' })
-  @ApiResponse({ status: 200, description: 'Lấy thông tin giao dịch thành công' })
-  @ApiResponse({ status: 404, description: 'Không tìm thấy giao dịch' })
+  @ApiParam({ name: 'transactionId', description: 'Transaction UUID or order code' })
+  @ApiResponse({ status: 200, description: 'Transaction retrieved successfully' })
+  @ApiResponse({ status: 404, description: 'Transaction not found' })
   getPaymentDetail(
     @CurrentUser() user: any,
     @Param('transactionId') transactionId: string,
@@ -109,13 +109,13 @@ export class PaymentsController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth('jwt')
   @ApiOperation({
-    summary: 'Hủy đơn nạp tiền (Cancel Payment)',
-    description: 'Chủ động hủy đơn nạp tiền đang ở trạng thái pending trên PayOS và cập nhật trạng thái database thành cancelled',
+    summary: 'Cancel payment',
+    description: 'Cancel a pending PayOS payment and update its database status to cancelled',
   })
-  @ApiParam({ name: 'orderCode', description: 'Mã đơn hàng PayOS hoặc UUID giao dịch' })
-  @ApiResponse({ status: 200, description: 'Hủy đơn thành công' })
-  @ApiResponse({ status: 400, description: 'Đơn đã thanh toán thành công, không thể hủy' })
-  @ApiResponse({ status: 404, description: 'Không tìm thấy đơn nạp' })
+  @ApiParam({ name: 'orderCode', description: 'PayOS order code or transaction UUID' })
+  @ApiResponse({ status: 200, description: 'Payment cancelled successfully' })
+  @ApiResponse({ status: 400, description: 'Paid orders cannot be cancelled' })
+  @ApiResponse({ status: 404, description: 'Payment order not found' })
   cancelPayment(
     @CurrentUser() user: any,
     @Param('orderCode') orderCode: string,
@@ -129,8 +129,8 @@ export class PaymentsController {
   @Roles('admin')
   @ApiBearerAuth('jwt')
   @ApiOperation({
-    summary: '[Admin] Đăng ký Webhook URL với PayOS',
-    description: 'Thiết lập Webhook URL nhận thông báo giao dịch tự động từ PayOS',
+    summary: '[Admin] Register PayOS webhook URL',
+    description: 'Configure a webhook URL for automatic PayOS transaction notifications',
   })
   confirmWebhook(@Body('webhookUrl') webhookUrl: string) {
     return this.paymentsService.confirmWebhookUrl(webhookUrl);

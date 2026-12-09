@@ -128,12 +128,12 @@ export class MatchesController {
   @Get(':matchId')
   @Roles('user', 'admin', 'game_server')
   @ApiOperation({
-    summary: 'Xem chi tiết trận đấu (Get Match Detail)',
-    description: 'Xem thông tin phòng, map, server và bảng xếp hạng / điểm số chi tiết của tất cả người chơi',
+    summary: 'Get match details',
+    description: 'View the room, map, server and player rankings and scores',
   })
-  @ApiParam({ name: 'matchId', description: 'UUID của trận đấu' })
-  @ApiResponse({ status: 200, description: 'Lấy chi tiết trận đấu thành công' })
-  @ApiResponse({ status: 404, description: 'Không tìm thấy trận đấu' })
+  @ApiParam({ name: 'matchId', description: 'Match UUID' })
+  @ApiResponse({ status: 200, description: 'Match details retrieved successfully' })
+  @ApiResponse({ status: 404, description: 'Match not found' })
   getMatchDetail(@Param('matchId') matchId: string) {
     return this.matchesService.getMatchDetail(matchId);
   }

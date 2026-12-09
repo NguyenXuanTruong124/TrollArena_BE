@@ -624,7 +624,7 @@ export class MatchesService implements OnModuleInit, OnModuleDestroy {
     });
 
     if (!match) {
-      this.logger.warn(`[MATCH-DETAIL] ❌ Không tìm thấy trận đấu: ${matchId}`);
+      this.logger.warn(`[MATCH-DETAIL] ❌ Match not found: ${matchId}`);
       throw new NotFoundException('Match not found');
     }
 

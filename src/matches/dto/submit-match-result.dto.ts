@@ -62,7 +62,7 @@ export class SubmitMatchResultDto {
 
   @ApiProperty({
     type: [PlayerResultDto],
-    description: 'Bảng kết quả của các người chơi trong trận đấu',
+    description: 'Match player results',
     example: [
       {
         userId: '123e4567-e89b-12d3-a456-426614174000',
@@ -78,7 +78,7 @@ export class SubmitMatchResultDto {
       },
     ],
   })
-  @IsArray({ message: 'playerResults phải là mảng danh sách kết quả' })
+  @IsArray({ message: 'playerResults must be an array of results' })
   @ValidateNested({ each: true })
   @Type(() => PlayerResultDto)
   playerResults: PlayerResultDto[];

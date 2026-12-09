@@ -1,3 +1,4 @@
+import { englishGemPackageName, englishGemPackageDescription, legacyGemPackageSearchNames } from '../common/utils/catalog-language';
 import {
   Injectable,
   NotFoundException,
@@ -690,7 +691,7 @@ export class AdminService {
       ).size;
 
       monthlyStats.push({
-        label: `Tháng ${m + 1}/${currentYear}`,
+        label: `Month ${m + 1}/${currentYear}`,
         shortLabel: `T${m + 1}`,
         periodKey: `${currentYear}-${(m + 1).toString().padStart(2, '0')}`,
         revenue: mRevenue,
@@ -722,7 +723,7 @@ export class AdminService {
       ).size;
 
       yearlyStats.push({
-        label: `Năm ${y}`,
+        label: `Year ${y}`,
         shortLabel: `${y}`,
         periodKey: `${y}`,
         revenue: yRevenue,
@@ -779,7 +780,7 @@ export class AdminService {
       }
 
       if (search && search.trim()) {
-        where.name = { contains: search.trim(), mode: 'insensitive' };
+        where.OR = [{ name: { contains: search.trim(), mode: 'insensitive' } }, { name: { in: legacyGemPackageSearchNames(search) } }];
       }
 
       const packages = await (this.prisma as any).gem_packages.findMany({
@@ -789,10 +790,10 @@ export class AdminService {
 
       return packages.map((p: any) => ({
         id: p.id,
-        name: p.name,
+        name: englishGemPackageName(p.name),
         amount_vnd: p.amount_vnd,
         gem_amount: p.gem_amount,
-        description: p.description || '',
+        description: englishGemPackageDescription(p.description),
         is_active: p.is_active,
         created_at: p.created_at,
         updated_at: p.updated_at,
@@ -806,7 +807,7 @@ export class AdminService {
   private ensureGemPackagesModel() {
     if (!(this.prisma as any).gem_packages) {
       throw new BadRequestException(
-        'Prisma Client chưa nhận diện model gem_packages. Vui lòng tạm tắt server (Ctrl+C), chạy "npx prisma generate" (và "npx prisma db push"), rồi bật lại server.',
+        'The generated Prisma Client does not include gem_packages. Regenerate Prisma Client and verify the deployed database schema before restarting the server.',
       );
     }
     return (this.prisma as any).gem_packages;
