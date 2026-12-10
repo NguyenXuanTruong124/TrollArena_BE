@@ -23,13 +23,13 @@ export class RolesGuard implements CanActivate {
 
     const { user } = context.switchToHttp().getRequest();
     if (!user || !user.role) {
-      throw new ForbiddenException('Bạn không có quyền truy cập chức năng này');
+      throw new ForbiddenException('You do not have permission to access this resource');
     }
 
     const hasRole = requiredRoles.map((r) => r.toLowerCase()).includes(user.role.toLowerCase());
     if (!hasRole) {
       throw new ForbiddenException(
-        `Yêu cầu quyền [${requiredRoles.join(', ')}], nhưng tài khoản của bạn là [${user.role}]`,
+        `Required roles [${requiredRoles.join(', ')}], but your account role is [${user.role}]`,
       );
     }
 

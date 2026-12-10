@@ -1,11 +1,13 @@
 import {
   Controller,
+  Get,
   Post,
   Patch,
   Body,
   UseGuards,
   HttpCode,
   HttpStatus,
+  Ip,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -22,6 +24,7 @@ import { VerifyOtpDto } from './dto/verify-otp.dto';
 import { RequestPasswordResetDto } from './dto/request-password-reset.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { ResendOtpDto } from './dto/resend-otp.dto';
+import { SsoLoginDto } from './dto/sso-login.dto';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { RolesGuard } from './guards/roles.guard';
 import { Roles } from './decorators/roles.decorator';
@@ -32,176 +35,192 @@ import { CurrentUser } from './decorators/current-user.decorator';
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
-  // =========================================================================
-  // 1. Luồng Đăng ký tài khoản với OTP
-  // =========================================================================
-
-  // 1.1 POST /api/auth/register
   @Post('register')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Bước 1: Đăng ký tài khoản (Gửi mã xác thực OTP qua Email)',
+    summary: 'Step 1: Register account (Send OTP verification code via Email)',
     description:
-      'Nhận thông tin đăng ký (username, email, password), lưu tạm vào RAM và gửi mã OTP 6 số tới email của người dùng (chưa lưu vào DB)',
+      'Receive registration info (username, email, password), store temporarily in memory and send 6-digit OTP code to user email (not yet saved to DB)',
   })
   @ApiResponse({
     status: 200,
-    description: 'Mã OTP đã được gửi đến email thành công',
+    description: 'OTP code sent to email successfully',
   })
   @ApiResponse({
     status: 409,
-    description: 'Username hoặc Email đã tồn tại trong hệ thống',
+    description: 'Username or Email already exists in the system',
   })
   register(@Body() registerDto: RegisterDto) {
     return this.authService.register(registerDto);
   }
 
-  // 1.2 POST /api/auth/verify-otp
   @Post('verify-otp')
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({
-    summary: 'Bước 2: Xác thực OTP hoàn tất Đăng ký (Lưu vào DB & Cấp Token)',
+    summary: 'Step 2: Verify OTP and complete registration (Save to DB & Issue Token)',
     description:
-      'Kiểm tra mã OTP 6 số (hạn 5 phút). Nếu đúng sẽ chính thức lưu User vào DB, tạo ví tiền ban đầu và trả về Access Token + Refresh Token',
+      'Verify 6-digit OTP (valid 5 mins). If correct, save User to DB, initialize wallet and return Access Token + Refresh Token',
   })
   @ApiResponse({
     status: 201,
-    description: 'Xác thực OTP thành công, tài khoản đã được kích hoạt',
+    description: 'OTP verified successfully, account has been activated',
   })
   @ApiResponse({
     status: 400,
-    description: 'Mã OTP không đúng hoặc đã hết hạn',
+    description: 'Invalid or expired OTP code',
   })
   verifyOtp(@Body() verifyOtpDto: VerifyOtpDto) {
     return this.authService.verifyOtp(verifyOtpDto);
   }
 
-  // 1.3 POST /api/auth/resend-otp
   @Post('resend-otp')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Gửi lại mã OTP (Dành cho Đăng ký hoặc Quên mật khẩu)',
+    summary: 'Resend OTP code (For Registration or Password Reset)',
     description:
-      'Tạo mã OTP 6 số mới và gửi lại vào Email nếu người dùng chưa nhận được hoặc mã cũ đã hết hạn',
+      'Generate new 6-digit OTP and resend to email if user has not received it or old code expired',
   })
   @ApiResponse({
     status: 200,
-    description: 'Mã OTP mới đã được gửi lại thành công',
+    description: 'New OTP code resent successfully',
   })
   @ApiResponse({
     status: 404,
-    description: 'Không tìm thấy thông tin đăng ký / yêu cầu trước đó',
+    description: 'Previous registration / request not found',
   })
   resendOtp(@Body() resendOtpDto: ResendOtpDto) {
     return this.authService.resendOtp(resendOtpDto);
   }
 
-  // =========================================================================
-  // 2. Luồng Quên & Đặt lại mật khẩu (Password Reset)
-  // =========================================================================
-
-  // 2.1 POST /api/auth/request-password-reset
   @Post('request-password-reset')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Bước 1: Quên mật khẩu (Yêu cầu gửi OTP đặt lại mật khẩu)',
+    summary: 'Step 1: Forgot password (Request OTP to reset password)',
     description:
-      'Kiểm tra email trong DB, nếu hợp lệ sẽ sinh mã OTP 6 số (hạn 5 phút) gửi tới email để xác nhận khôi phục mật khẩu',
+      'Check email in DB; if valid, generate 6-digit OTP (valid 5 mins) sent to email to confirm password recovery',
   })
   @ApiResponse({
     status: 200,
-    description: 'Mã OTP khôi phục mật khẩu đã được gửi đến email',
+    description: 'Password recovery OTP has been sent to email',
   })
   @ApiResponse({
     status: 404,
-    description: 'Không tìm thấy tài khoản liên kết với email này',
+    description: 'No account found associated with this email',
   })
   requestPasswordReset(@Body() requestDto: RequestPasswordResetDto) {
     return this.authService.requestPasswordReset(requestDto);
   }
 
-  // 2.2 POST /api/auth/reset-password
   @Post('reset-password')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Bước 2: Xác thực OTP và Đặt mật khẩu mới',
+    summary: 'Step 2: Verify OTP and set new password',
     description:
-      'Xác thực mã OTP 6 số. Nếu hợp lệ, cập nhật mật khẩu mới đã mã hóa vào DB và đăng xuất khỏi mọi phiên đăng nhập cũ',
+      'Verify 6-digit OTP code. If valid, update encrypted new password in DB and invalidate old sessions',
   })
   @ApiResponse({
     status: 200,
-    description: 'Đặt lại mật khẩu thành công',
+    description: 'Password reset successfully',
   })
   @ApiResponse({
     status: 400,
-    description: 'Mã OTP không đúng hoặc đã hết hạn',
+    description: 'Invalid or expired OTP code',
   })
   @ApiResponse({
     status: 404,
-    description: 'Không tìm thấy tài khoản người dùng',
+    description: 'User account not found',
   })
   resetPassword(@Body() resetDto: ResetPasswordDto) {
     return this.authService.resetPassword(resetDto);
   }
 
-  // =========================================================================
-  // 3. Luồng Đăng nhập, Refresh Token & Đăng xuất
-  // =========================================================================
-
-  // 3.1 POST /api/auth/login
   @Post('login')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Đăng nhập tài khoản bằng Username & Mật khẩu',
+    summary: 'Login with Username & Password',
     description:
-      'Xác thực tài khoản qua username và password, trả về Access Token + Refresh Token',
+      'Authenticate user credentials and return Access Token + Refresh Token',
   })
-  @ApiResponse({ status: 200, description: 'Đăng nhập thành công' })
-  @ApiResponse({ status: 401, description: 'Sai tài khoản hoặc mật khẩu' })
-  login(@Body() loginDto: LoginDto) {
-    return this.authService.login(loginDto);
+  @ApiResponse({ status: 200, description: 'Login successful' })
+  @ApiResponse({ status: 401, description: 'Incorrect username or password' })
+  login(@Body() loginDto: LoginDto, @Ip() ip?: string) {
+    return this.authService.login(loginDto, ip);
   }
 
-  // 3.2 POST /api/auth/refresh-token
   @Post('refresh-token')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Làm mới Access Token bằng Refresh Token (Role: User, Admin)',
+    summary: 'Refresh Access Token using Refresh Token (Role: User, Admin)',
   })
-  @ApiResponse({ status: 200, description: 'Làm mới token thành công' })
-  @ApiResponse({ status: 401, description: 'Token không hợp lệ hoặc đã hết hạn' })
+  @ApiResponse({ status: 200, description: 'Token refreshed successfully' })
+  @ApiResponse({ status: 401, description: 'Invalid or expired token' })
   refreshToken(@Body() refreshTokenDto: RefreshTokenDto) {
     return this.authService.refreshToken(refreshTokenDto);
   }
 
-  // 3.3 POST /api/auth/logout
   @Post('logout')
   @HttpCode(HttpStatus.OK)
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('user', 'admin')
   @ApiBearerAuth('jwt')
-  @ApiOperation({ summary: 'Đăng xuất tài khoản (Role: User, Admin)' })
-  @ApiResponse({ status: 200, description: 'Đăng xuất thành công' })
-  @ApiResponse({ status: 401, description: 'Chưa đăng nhập hoặc token hết hạn' })
+  @ApiOperation({ summary: 'Logout account (Role: User, Admin)' })
+  @ApiResponse({ status: 200, description: 'Logout successful' })
+  @ApiResponse({ status: 401, description: 'Unauthorized or token expired' })
   logout(@CurrentUser() user: any) {
-    return this.authService.logout(user.userId);
+    return this.authService.logout(user.userId, user.clientType);
   }
 
-  // 3.4 PATCH /api/auth/change-password
+  @Get('session-check')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth('jwt')
+  @ApiOperation({ summary: 'Check session validity for current device' })
+  @ApiResponse({ status: 200, description: 'Session is valid' })
+  @ApiResponse({ status: 401, description: 'Session terminated or invalid' })
+  sessionCheck() {
+    return { valid: true };
+  }
+
   @Patch('change-password')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('user', 'admin')
   @ApiBearerAuth('jwt')
   @ApiOperation({
-    summary: 'Đổi mật khẩu người dùng đang đăng nhập (Role: User, Admin)',
+    summary: 'Change password for authenticated user (Role: User, Admin)',
   })
-  @ApiResponse({ status: 200, description: 'Đổi mật khẩu thành công' })
-  @ApiResponse({ status: 400, description: 'Mật khẩu cũ không chính xác' })
-  @ApiResponse({ status: 401, description: 'Chưa xác thực' })
+  @ApiResponse({ status: 200, description: 'Password changed successfully' })
+  @ApiResponse({ status: 400, description: 'Incorrect old password or invalid input' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
   changePassword(
     @CurrentUser() user: any,
     @Body() changePasswordDto: ChangePasswordDto,
   ) {
     return this.authService.changePassword(user.userId, changePasswordDto);
   }
+
+  @Post('sso-ticket')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('user', 'admin')
+  @ApiBearerAuth('jwt')
+  @ApiOperation({
+    summary: 'Generate single-use SSO ticket from Game to Web (valid 60 seconds)',
+  })
+  @ApiResponse({ status: 200, description: 'SSO ticket created successfully' })
+  @ApiResponse({ status: 401, description: 'Unauthorized or token expired' })
+  createSsoTicket(@CurrentUser() user: any) {
+    return this.authService.createSsoTicket(user.userId);
+  }
+
+  @Post('sso-login')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Automatic Web login with SSO ticket issued from Game',
+  })
+  @ApiResponse({ status: 200, description: 'SSO login successful' })
+  @ApiResponse({ status: 401, description: 'Invalid or expired SSO ticket' })
+  ssoLogin(@Body() ssoLoginDto: SsoLoginDto, @Ip() ip?: string) {
+    return this.authService.loginWithSsoTicket(ssoLoginDto.ticket, ip);
+  }
+
 }

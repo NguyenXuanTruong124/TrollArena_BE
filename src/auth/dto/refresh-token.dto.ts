@@ -4,9 +4,9 @@ import { IsNotEmpty, IsString } from 'class-validator';
 export class RefreshTokenDto {
   @ApiProperty({
     example: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...',
-    description: 'Refresh Token đã nhận khi đăng nhập',
+    description: 'Refresh Token received upon login',
   })
   @IsString()
-  @IsNotEmpty({ message: 'Refresh token không được để trống' })
+  @IsNotEmpty({ message: 'Refresh token cannot be empty' })
   refreshToken: string;
 }

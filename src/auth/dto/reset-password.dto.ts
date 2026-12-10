@@ -11,28 +11,28 @@ import {
 export class ResetPasswordDto {
   @ApiProperty({
     example: 'player1@gmail.com',
-    description: 'Địa chỉ Email của tài khoản cần đặt lại mật khẩu',
+    description: 'Email address of the account to reset password',
   })
-  @IsEmail({}, { message: 'Định dạng email không hợp lệ' })
-  @IsNotEmpty({ message: 'Email không được để trống' })
+  @IsEmail({}, { message: 'Invalid email format' })
+  @IsNotEmpty({ message: 'Email cannot be empty' })
   email: string;
 
   @ApiProperty({
     example: '123456',
-    description: 'Mã OTP gồm 6 chữ số nhận được qua email',
+    description: '6-digit OTP code received via email',
   })
-  @IsString({ message: 'OTP phải là chuỗi ký tự' })
-  @IsNotEmpty({ message: 'Mã OTP không được để trống' })
-  @Length(6, 6, { message: 'Mã OTP phải có đúng 6 chữ số' })
-  @Matches(/^\d{6}$/, { message: 'Mã OTP chỉ được chứa các chữ số' })
+  @IsString({ message: 'OTP must be a string' })
+  @IsNotEmpty({ message: 'OTP cannot be empty' })
+  @Length(6, 6, { message: 'OTP must be exactly 6 digits' })
+  @Matches(/^\d{6}$/, { message: 'OTP must contain only numbers' })
   otp: string;
 
   @ApiProperty({
     example: 'NewPassword123',
-    description: 'Mật khẩu mới (ít nhất 6 ký tự)',
+    description: 'New password (at least 6 characters)',
   })
-  @IsString({ message: 'Mật khẩu mới phải là chuỗi ký tự' })
-  @IsNotEmpty({ message: 'Mật khẩu mới không được để trống' })
-  @MinLength(6, { message: 'Mật khẩu mới phải có ít nhất 6 ký tự' })
+  @IsString({ message: 'New password must be a string' })
+  @IsNotEmpty({ message: 'New password cannot be empty' })
+  @MinLength(6, { message: 'New password must be at least 6 characters' })
   newPassword: string;
 }

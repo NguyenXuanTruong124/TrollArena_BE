@@ -4,19 +4,27 @@ import { IsEmail, IsOptional, IsString, MaxLength, MinLength } from 'class-valid
 export class UpdateUserDto {
   @ApiPropertyOptional({
     example: 'TrollKing99',
-    description: 'Tên hiển thị mới trong game',
+    description: 'New display name in game',
   })
   @IsString()
   @IsOptional()
-  @MinLength(2, { message: 'Tên hiển thị phải có ít nhất 2 ký tự' })
-  @MaxLength(50, { message: 'Tên hiển thị không được vượt quá 50 ký tự' })
+  @MinLength(2, { message: 'Display name must have at least 2 characters' })
+  @MaxLength(50, { message: 'Display name must not exceed 50 characters' })
   displayName?: string;
 
   @ApiPropertyOptional({
     example: 'player1@gmail.com',
-    description: 'Địa chỉ Email để liên kết khôi phục tài khoản',
+    description: 'Email address linked to account recovery',
   })
-  @IsEmail({}, { message: 'Định dạng email không hợp lệ' })
+  @IsEmail({}, { message: 'Invalid email format' })
   @IsOptional()
   email?: string;
+
+  @ApiPropertyOptional({
+    example: 'avatar_01',
+    description: 'Avatar identifier of player',
+  })
+  @IsString()
+  @IsOptional()
+  avatar?: string;
 }

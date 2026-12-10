@@ -1,32 +1,30 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  IsNotEmpty,
   IsOptional,
   IsString,
   IsNumber,
-  Min,
 } from 'class-validator';
 
 export class CreatePaymentDto {
-  @ApiPropertyOptional({
-    description: 'Mã gói nạp Gems (vd: GEM_50, GEM_110, GEM_300, GEM_650, GEM_1400, GEM_4000)',
-    example: 'GEM_110',
+  @ApiProperty({
+    description: 'Gems top-up package ID (UUID from gem_packages table)',
+    example: 'd9b2d63d-a232-4e0e-9c2b-e7b8f9e12345',
   })
-  @IsOptional()
+  @IsNotEmpty({ message: 'Please select a top-up package (packageId)' })
   @IsString()
-  packageId?: string;
+  packageId: string;
 
   @ApiPropertyOptional({
-    description: 'Số tiền VND nạp tùy chọn (tối thiểu 10.000đ). Nếu đã truyền packageId thì có thể bỏ trống trường này.',
+    description: 'Top-up amount in VND (optional)',
     example: 20000,
-    minimum: 10000,
   })
   @IsOptional()
   @IsNumber()
-  @Min(10000, { message: 'Số tiền nạp tối thiểu là 10.000 VNĐ' })
   amount?: number;
 
   @ApiPropertyOptional({
-    description: 'URL chuyển hướng khi thanh toán thành công (Tùy chọn, mặc định lấy từ .env)',
+    description: 'Redirect URL on payment success (Optional, default from .env)',
     example: 'https://truongnguyen.me/successfulpayment',
   })
   @IsOptional()
@@ -34,7 +32,7 @@ export class CreatePaymentDto {
   returnUrl?: string;
 
   @ApiPropertyOptional({
-    description: 'URL chuyển hướng khi hủy thanh toán (Tùy chọn, mặc định lấy từ .env)',
+    description: 'Redirect URL on payment cancellation (Optional, default from .env)',
     example: 'https://truongnguyen.me/payment/cancel',
   })
   @IsOptional()
@@ -43,18 +41,18 @@ export class CreatePaymentDto {
 }
 
 export class WebhookPaymentDto {
-  @ApiProperty({ description: 'Mã kết quả (00 là thành công)' })
+  @ApiProperty({ description: 'Result code (00 is success)' })
   code: string;
 
-  @ApiProperty({ description: 'Mô tả' })
+  @ApiProperty({ description: 'Description' })
   desc: string;
 
-  @ApiProperty({ description: 'Trạng thái xử lý' })
+  @ApiProperty({ description: 'Processing status' })
   success: boolean;
 
-  @ApiProperty({ description: 'Dữ liệu giao dịch' })
+  @ApiProperty({ description: 'Transaction data' })
   data: any;
 
-  @ApiProperty({ description: 'Chữ ký số SHA-256 để xác thực dữ liệu' })
+  @ApiProperty({ description: 'SHA-256 digital signature to verify data' })
   signature: string;
 }

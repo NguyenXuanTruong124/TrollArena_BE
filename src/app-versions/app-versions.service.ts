@@ -14,9 +14,6 @@ export class AppVersionsService {
 
   constructor(private readonly prisma: PrismaService) {}
 
-  // =========================================================================
-  // 1. POST /api/admin/app-versions - Tạo mới phiên bản ứng dụng
-  // =========================================================================
   async create(dto: CreateAppVersionDto) {
     const platform = dto.platform || 'all';
     this.logger.log(
@@ -36,7 +33,7 @@ export class AppVersionsService {
         `[VERSION-CREATE] ❌ Phiên bản ${dto.versionCode} của ${dto.component} (${platform}) đã tồn tại`,
       );
       throw new BadRequestException(
-        `Phiên bản ${dto.versionCode} của ${dto.component} trên nền tảng ${platform} đã tồn tại trong hệ thống`,
+        `Version ${dto.versionCode} of ${dto.component} on platform ${platform} already exists in the system`,
       );
     }
 
@@ -57,9 +54,6 @@ export class AppVersionsService {
     return version;
   }
 
-  // =========================================================================
-  // 2. GET /api/admin/app-versions - Danh sách các phiên bản
-  // =========================================================================
   async findAll(
     page = 1,
     limit = 20,
@@ -117,9 +111,6 @@ export class AppVersionsService {
     };
   }
 
-  // =========================================================================
-  // 3. GET /api/admin/app-versions/{id} - Chi tiết phiên bản
-  // =========================================================================
   async findOne(id: number) {
     this.logger.log(`[VERSION-DETAIL] 🔍 Xem chi tiết phiên bản ID: ${id}`);
 
@@ -129,7 +120,7 @@ export class AppVersionsService {
 
     if (!version) {
       this.logger.warn(`[VERSION-DETAIL] ❌ Không tìm thấy phiên bản ID: ${id}`);
-      throw new NotFoundException(`Không tìm thấy phiên bản với ID: ${id}`);
+      throw new NotFoundException(`Version with ID ${id} not found`);
     }
 
     return {
@@ -145,9 +136,6 @@ export class AppVersionsService {
     };
   }
 
-  // =========================================================================
-  // 4. PATCH /api/admin/app-versions/{id} - Cập nhật phiên bản
-  // =========================================================================
   async update(id: number, dto: UpdateAppVersionDto) {
     this.logger.log(`[VERSION-UPDATE] ✏️ Cập nhật phiên bản ID: ${id}`);
 
@@ -157,7 +145,7 @@ export class AppVersionsService {
 
     if (!existing) {
       this.logger.warn(`[VERSION-UPDATE] ❌ Không tìm thấy phiên bản ID: ${id}`);
-      throw new NotFoundException(`Không tìm thấy phiên bản với ID: ${id}`);
+      throw new NotFoundException(`Version with ID ${id} not found`);
     }
 
     const updated = await this.prisma.app_versions.update({
@@ -181,9 +169,6 @@ export class AppVersionsService {
     return updated;
   }
 
-  // =========================================================================
-  // 5. DELETE /api/admin/app-versions/{id} - Xóa phiên bản
-  // =========================================================================
   async remove(id: number) {
     this.logger.log(`[VERSION-DELETE] 🗑️ Yêu cầu xóa phiên bản ID: ${id}`);
 
@@ -193,7 +178,7 @@ export class AppVersionsService {
 
     if (!existing) {
       this.logger.warn(`[VERSION-DELETE] ❌ Không tìm thấy phiên bản ID: ${id}`);
-      throw new NotFoundException(`Không tìm thấy phiên bản với ID: ${id}`);
+      throw new NotFoundException(`Version with ID ${id} not found`);
     }
 
     await this.prisma.app_versions.delete({
@@ -203,13 +188,10 @@ export class AppVersionsService {
     this.logger.log(`[VERSION-DELETE] ✅ Đã xóa phiên bản ID: ${id}`);
 
     return {
-      message: `Đã xóa phiên bản ${existing.component} v${existing.version_code} (${existing.platform}) thành công`,
+      message: `Version ${existing.component} v${existing.version_code} (${existing.platform}) deleted successfully`,
     };
   }
 
-  // =========================================================================
-  // 6. GET /api/app-versions/check-update - Kiểm tra cập nhật cho Client Unity
-  // =========================================================================
   async checkUpdate(
     component = 'client',
     platform = 'all',
@@ -219,7 +201,6 @@ export class AppVersionsService {
       `[VERSION-CHECK] 🔄 Client kiểm tra cập nhật (Component: ${component}, Platform: ${platform}, Current: ${currentVersion || 'None'})`,
     );
 
-    // Lấy phiên bản active mới nhất
     const latest = await this.prisma.app_versions.findFirst({
       where: {
         component: { equals: component, mode: 'insensitive' },
@@ -232,7 +213,7 @@ export class AppVersionsService {
     if (!latest) {
       return {
         hasUpdate: false,
-        message: 'Hiện tại chưa có phiên bản cập nhật nào cho nền tảng này',
+        message: 'No update available for this platform at this time',
       };
     }
 

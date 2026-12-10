@@ -1,12 +1,12 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsNotEmpty, IsUUID } from 'class-validator';
+import { IsNotEmpty, IsString } from 'class-validator';
 
 export class EquipItemDto {
   @ApiProperty({
-    example: '123e4567-e89b-12d3-a456-426614174000',
-    description: 'UUID của vật phẩm trong kho đồ muốn trang bị hoặc gỡ',
+    example: 'ce3a7e42-f605-4d30-b003-da7208d31ef7 or reiny_santa',
+    description: 'UUID or code name of the inventory item to equip or unequip',
   })
-  @IsUUID('4', { message: 'itemId phải là định dạng UUID hợp lệ' })
-  @IsNotEmpty({ message: 'itemId không được để trống' })
+  @IsString({ message: 'itemId must be a valid string' })
+  @IsNotEmpty({ message: 'itemId cannot be empty' })
   itemId: string;
 }

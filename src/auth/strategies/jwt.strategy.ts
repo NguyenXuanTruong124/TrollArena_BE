@@ -29,11 +29,17 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
         display_name: true,
         role: true,
         status: true,
+        token_version: true,
       },
     });
 
     if (!user || (user.status && user.status.toLowerCase() === 'inactive')) {
-      throw new UnauthorizedException('Tài khoản không tồn tại hoặc đã bị vô hiệu hóa (InActive)');
+      throw new UnauthorizedException('Account not found or has been deactivated (InActive)');
+    }
+
+    const isGameClient = (payload.clientType || 'game') === 'game';
+    if (isGameClient && payload.tokenVersion !== undefined && payload.tokenVersion !== user.token_version) {
+      throw new UnauthorizedException('SESSION_TERMINATED: Logged in from another device');
     }
 
     return {
@@ -41,6 +47,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       username: user.username,
       displayName: user.display_name,
       role: user.role || 'user',
+      clientType: payload.clientType || 'game',
     };
   }
 }
