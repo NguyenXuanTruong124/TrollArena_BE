@@ -11,12 +11,15 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { Readable } from 'node:stream';
 import { ManagerJobDto, TARGET_ACTIONS } from './manager-job.dto';
+import { RemoteServerManager } from './remote-server-manager';
 
 @Injectable()
 export class AdminServerManagerService {
   private readonly origin: string;
+  private readonly remote: RemoteServerManager;
 
   constructor(@Inject(ConfigService) config: ConfigService) {
+    this.remote = new RemoteServerManager(config);
     try {
       const url = new URL(
         config.get<string>('SERVER_MANAGER_AGENT_URL') ||
@@ -52,6 +55,8 @@ export class AdminServerManagerService {
     body?: object,
     stream = false,
   ): Promise<any> {
+    if (this.remote.origin)
+      return this.remote.request(method, route, body, stream);
     try {
       const response = await fetch(this.origin + route, {
         method,
@@ -101,8 +106,12 @@ export class AdminServerManagerService {
     }
   }
 
-  overview() {
-    return this.request('GET', '/api/overview');
+  assertNotForwarded(hop: string | undefined) {
+    this.remote.assertNotForwarded(hop);
+  }
+  async overview() {
+    const value = await this.request('GET', '/api/overview');
+    return { ...value, managementConnection: this.remote.connection() };
   }
   job(id: string) {
     this.valid(id, /^[a-f0-9]{32}$/, 'job id');
