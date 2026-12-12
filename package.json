@@ -19,7 +19,8 @@
     "test:cov": "vitest run --coverage",
     "test:debug": "vitest --inspect-brk --no-file-parallelism",
     "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
-    "test:manager-api": "npm run build && node --test test/server-manager-api.e2e.cjs"
+    "test:manager-api": "npm run build && node --test test/server-manager-api.e2e.cjs",
+    "test:manager-remote": "npm run build && node --test test/server-manager-remote.e2e.cjs"
   },
   "dependencies": {
     "@nestjs/common": "^12.0.1",

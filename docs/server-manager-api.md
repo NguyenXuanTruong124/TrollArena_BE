@@ -13,9 +13,27 @@ The agent port stays private. No database schema changes or Unity rebuilds are n
 The controller becoming available requires building and deploying this BE version;
 merging code alone does not update the running VM.
 
-A BE running on a developer laptop does not have access to the VM's loopback
-agent. A local FE should call the **public BE on the VM**, not a local BE.
-Use the FE `dev:vm` mode or configure the FE's API base accordingly.
+A developer laptop does not have access to the VM's loopback agent. Two modes
+are supported:
+
+- FE local, BE on VM: use FE `npm run dev:vm`.
+- FE local and BE local, managing the VM: configure `SERVER_MANAGER_REMOTE_URL`,
+  `SERVER_MANAGER_REMOTE_USERNAME`, and `SERVER_MANAGER_REMOTE_PASSWORD` in the
+  local BE environment, then use FE `npm run dev:local`. See [LOCAL-BE-FE.md](LOCAL-BE-FE.md).
+
+Remote mode sends only management requests through the VM's public authenticated
+BE API. Ordinary login/business APIs remain on the local BE. The local BE checks
+its own admin role, signs in separately to the VM with a server-configured VM
+admin account, and the VM checks that account's role. Local and VM databases and
+JWT secrets do not need to match. VM credentials never enter browser settings.
+The private agent port remains private and loopback-only.
+
+Only enable remote mode on a trusted developer backend: every authorized local
+administrator can operate the VM using the configured VM account. Leave remote
+settings unset on the VM itself. Requests carry a one-hop marker to reject loops.
+VM sign-in sessions are cached in memory and renewed after rejection; credentials
+and tokens are not returned in overview, saved in jobs, or written to audit logs.
+Remote authentication failures do not invalidate the local login.
 For direct browser requests, add the exact FE origin to the BE CORS configuration.
 
 The existing VM relay gateway may still intercept this prefix using
@@ -78,3 +96,8 @@ Run `npm run test:manager-api`. This builds real NestJS output and exercises HTT
 routes, JWT/DB role checks, validation, log redaction, CORS, Swagger, streaming and
 unavailable-agent behavior with an isolated HTTP agent fixture. It does not
 connect to a real DB or perform any VM build/deploy/room operations.
+
+Run `npm run test:manager-remote` for local-BE to VM-BE forwarding. Tests use two
+NestJS applications with separate JWT secrets, isolated DB-role fixtures and a
+private fake agent. They cover authorization on both ends, jobs, ZIP, environment,
+token renewal, loop protection, failures, and log redaction without changing a VM.

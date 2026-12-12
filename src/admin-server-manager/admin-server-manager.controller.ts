@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Headers,
   Header,
   HttpCode,
   HttpStatus,
@@ -51,14 +52,19 @@ export class AdminServerManagerController {
   @ApiOperation({
     summary: 'Get VM status, active rooms, deployed versions and client builds',
   })
-  overview() {
+  overview(@Headers('x-trollarena-manager-hop') hop?: string) {
+    this.manager.assertNotForwarded(hop);
     return this.manager.overview();
   }
 
   @Get('jobs/:id')
   @Header('Cache-Control', 'no-store')
   @ApiOperation({ summary: 'Get job progress and sanitized worker logs' })
-  job(@Param('id') id: string) {
+  job(
+    @Param('id') id: string,
+    @Headers('x-trollarena-manager-hop') hop?: string,
+  ) {
+    this.manager.assertNotForwarded(hop);
     return this.manager.job(id);
   }
 
@@ -72,6 +78,7 @@ export class AdminServerManagerController {
       'Returns a job id. Poll GET jobs/:id. SaveEnv saves configuration; deploy separately to apply it.',
   })
   async submit(@Body() body: ManagerJobDto, @Req() req: AdminRequest) {
+    this.manager.assertNotForwarded(req.get('x-trollarena-manager-hop'));
     const result = await this.manager.submit(body);
     this.logger.log(
       JSON.stringify({
@@ -90,6 +97,7 @@ export class AdminServerManagerController {
   @Header('Cache-Control', 'no-store')
   @ApiOperation({ summary: 'Close a room on the VM' })
   async closeRoom(@Param('id') id: string, @Req() req: AdminRequest) {
+    this.manager.assertNotForwarded(req.get('x-trollarena-manager-hop'));
     const result = await this.manager.closeRoom(id);
     this.logger.log(
       JSON.stringify({
@@ -107,7 +115,11 @@ export class AdminServerManagerController {
   @ApiOperation({
     summary: 'Read saved BE/FE environment configuration (admin-only)',
   })
-  environment(@Query('app') app: string) {
+  environment(
+    @Query('app') app: string,
+    @Headers('x-trollarena-manager-hop') hop?: string,
+  ) {
+    this.manager.assertNotForwarded(hop);
     return this.manager.environment(app);
   }
 
@@ -120,7 +132,9 @@ export class AdminServerManagerController {
   async download(
     @Param('id') id: string,
     @Res({ passthrough: true }) res: Response,
+    @Headers('x-trollarena-manager-hop') hop?: string,
   ) {
+    this.manager.assertNotForwarded(hop);
     const file = await this.manager.download(id);
     res.once('close', () => file.getStream().destroy());
     return file;
