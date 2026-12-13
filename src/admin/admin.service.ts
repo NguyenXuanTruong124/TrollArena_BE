@@ -619,7 +619,7 @@ export class AdminService {
 
     const growthPercent = lastMonthRevenue > 0
       ? Number((((monthRevenue - lastMonthRevenue) / lastMonthRevenue) * 100).toFixed(1))
-      : (monthRevenue > 0 ? 100 : 0);
+      : null;
 
     const [allLogs, totalUsers, newUsersToday, newUsersThisMonth] = await Promise.all([
       this.prisma.audit_logs.findMany({
@@ -643,7 +643,8 @@ export class AdminService {
     const monthActiveUsers = new Set(monthLogs.map(l => l.actor_id).filter(Boolean)).size;
 
     const dailyStats: any[] = [];
-    const dayNames = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+    const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
     for (let i = 13; i >= 0; i--) {
       const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
@@ -690,8 +691,8 @@ export class AdminService {
       ).size;
 
       monthlyStats.push({
-        label: `Tháng ${m + 1}/${currentYear}`,
-        shortLabel: `T${m + 1}`,
+        label: `${monthNames[m]} ${currentYear}`,
+        shortLabel: monthNames[m],
         periodKey: `${currentYear}-${(m + 1).toString().padStart(2, '0')}`,
         revenue: mRevenue,
         logins: mLogins,
@@ -699,12 +700,14 @@ export class AdminService {
     }
 
     const yearlyStats: any[] = [];
-    const minYear = Math.min(
-      currentYear - 2,
-      allCompletedPayments.length > 0 && allCompletedPayments[0].created_at
-        ? allCompletedPayments[0].created_at.getFullYear()
-        : currentYear - 2,
-    );
+    const candidateYears: number[] = [currentYear];
+    if (allCompletedPayments.length > 0 && allCompletedPayments[0].created_at) {
+      candidateYears.push(allCompletedPayments[0].created_at.getFullYear());
+    }
+    if (allLogs.length > 0 && allLogs[0].created_at) {
+      candidateYears.push(allLogs[0].created_at.getFullYear());
+    }
+    const minYear = Math.min(...candidateYears);
 
     for (let y = minYear; y <= currentYear; y++) {
       const yStart = new Date(y, 0, 1, 0, 0, 0, 0);
@@ -722,7 +725,7 @@ export class AdminService {
       ).size;
 
       yearlyStats.push({
-        label: `Năm ${y}`,
+        label: `FY ${y}`,
         shortLabel: `${y}`,
         periodKey: `${y}`,
         revenue: yRevenue,
