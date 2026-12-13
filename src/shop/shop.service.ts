@@ -11,7 +11,7 @@ import { PurchaseItemDto } from './dto/purchase-item.dto';
 export class ShopService {
   private readonly logger = new Logger('ShopService');
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService) { }
 
   async getCategories(all = false) {
     this.logger.log(`[SHOP-CATEGORIES] 📁 Lấy danh sách danh mục vật phẩm (all: ${all})`);
@@ -50,6 +50,10 @@ export class ShopService {
     const where: any = {};
     if (!all) {
       where.is_active = true;
+      where.OR = [
+        { category_id: null },
+        { categories: { is_active: true } },
+      ];
     }
 
     if (categoryId) {
@@ -93,7 +97,14 @@ export class ShopService {
     this.logger.log(`[SHOP-ITEM-DETAIL] 🔍 Xem chi tiết vật phẩm ID: ${itemId}`);
 
     const item = await this.prisma.items.findFirst({
-      where: { id: itemId, is_active: true },
+      where: {
+        id: itemId,
+        is_active: true,
+        OR: [
+          { category_id: null },
+          { categories: { is_active: true } },
+        ],
+      },
       include: {
         categories: true,
       },
@@ -117,10 +128,19 @@ export class ShopService {
         ...(isUuid ? { id: dto.itemId } : { name: dto.itemId }),
         is_active: true,
       },
+      include: {
+        categories: {
+          select: {
+            id: true,
+            name: true,
+            is_active: true,
+          },
+        },
+      },
     });
 
-    if (!item) {
-      this.logger.warn(`[SHOP-PURCHASE] ❌ Vật phẩm không tồn tại hoặc đã ngừng bán: ${dto.itemId}`);
+    if (!item || (item.categories && item.categories.is_active === false)) {
+      this.logger.warn(`[SHOP-PURCHASE] ❌ Vật phẩm không tồn tại, đã ngừng bán hoặc thuộc danh mục đang ẩn: ${dto.itemId}`);
       throw new NotFoundException('Item not found or no longer available for purchase');
     }
 

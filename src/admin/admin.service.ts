@@ -266,6 +266,12 @@ export class AdminService {
         this.logger.warn(`[ADMIN-ITEM] ❌ Không tìm thấy categoryId: "${dto.categoryId}"`);
         throw new NotFoundException(`Category not found`);
       }
+      if (cat.is_active === false) {
+        this.logger.warn(`[ADMIN-ITEM] ❌ Danh mục "${cat.name}" đang bị ẩn, không thể tạo vật phẩm mới`);
+        throw new BadRequestException(
+          'Cannot create an item in a hidden category. Please activate the category first.',
+        );
+      }
     }
 
     const item = await this.prisma.items.create({
@@ -310,6 +316,9 @@ export class AdminService {
       }
     }
 
+    const targetCategoryId = dto.categoryId !== undefined ? dto.categoryId : existing.category_id;
+    const targetIsActive = dto.isActive !== undefined ? dto.isActive : (existing.is_active ?? true);
+
     if (dto.categoryId) {
       const cat = await this.prisma.categories.findUnique({
         where: { id: dto.categoryId },
@@ -317,6 +326,22 @@ export class AdminService {
       if (!cat) {
         this.logger.warn(`[ADMIN-ITEM] ❌ Không tìm thấy categoryId: "${dto.categoryId}"`);
         throw new NotFoundException(`Category not found`);
+      }
+      if (cat.is_active === false && targetIsActive) {
+        this.logger.warn(`[ADMIN-ITEM] ❌ Danh mục "${cat.name}" đang bị ẩn, không thể gán vật phẩm đang bán vào`);
+        throw new BadRequestException(
+          'Cannot assign an active item to a hidden category. Please activate the category first.',
+        );
+      }
+    } else if (dto.isActive === true && targetCategoryId) {
+      const cat = await this.prisma.categories.findUnique({
+        where: { id: targetCategoryId },
+      });
+      if (cat && cat.is_active === false) {
+        this.logger.warn(`[ADMIN-ITEM] ❌ Danh mục "${cat.name}" đang bị ẩn, không thể bật bán vật phẩm`);
+        throw new BadRequestException(
+          'Cannot activate this item while its category is hidden. Please activate the category first.',
+        );
       }
     }
 
@@ -646,10 +671,13 @@ export class AdminService {
     const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-    for (let i = 13; i >= 0; i--) {
-      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
-      const dayStart = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, 0);
-      const dayEnd = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59, 999);
+    const currentMonthIndex = now.getMonth();
+    const daysInCurrentMonth = new Date(currentYear, currentMonthIndex + 1, 0).getDate();
+
+    for (let day = 1; day <= daysInCurrentMonth; day++) {
+      const d = new Date(currentYear, currentMonthIndex, day);
+      const dayStart = new Date(currentYear, currentMonthIndex, day, 0, 0, 0, 0);
+      const dayEnd = new Date(currentYear, currentMonthIndex, day, 23, 59, 59, 999);
 
       const dRevenue = allCompletedPayments
         .filter(p => p.created_at && p.created_at >= dayStart && p.created_at <= dayEnd)
