@@ -270,8 +270,8 @@ export class PaymentsService implements OnModuleInit {
 
     for (const payment of pendingPayments) {
       if (!payment.gateway_transaction_id) {
-        await this.prisma.payments.update({
-          where: { id: payment.id },
+        await this.prisma.payments.updateMany({
+          where: { id: payment.id, status: 'pending' },
           data: { status: 'cancelled', updated_at: new Date() },
         });
         continue;
@@ -291,8 +291,8 @@ export class PaymentsService implements OnModuleInit {
           payosOrder.status === 'CANCELLED' ||
           payosOrder.status === 'EXPIRED'
         ) {
-          await this.prisma.payments.update({
-            where: { id: payment.id },
+          await this.prisma.payments.updateMany({
+            where: { id: payment.id, status: 'pending' },
             data: { status: 'cancelled', updated_at: new Date() },
           });
         } else {
@@ -303,14 +303,14 @@ export class PaymentsService implements OnModuleInit {
             );
           } catch (_) {}
 
-          await this.prisma.payments.update({
-            where: { id: payment.id },
+          await this.prisma.payments.updateMany({
+            where: { id: payment.id, status: 'pending' },
             data: { status: 'cancelled', updated_at: new Date() },
           });
         }
       } catch (err: any) {
-        await this.prisma.payments.update({
-          where: { id: payment.id },
+        await this.prisma.payments.updateMany({
+          where: { id: payment.id, status: 'pending' },
           data: { status: 'cancelled', updated_at: new Date() },
         });
       }
@@ -354,12 +354,30 @@ export class PaymentsService implements OnModuleInit {
     }
 
     return this.prisma.$transaction(async (tx) => {
-      const updatedPayment = await tx.payments.update({
-        where: { id: payment.id },
+      const claim = await tx.payments.updateMany({
+        where: {
+          id: payment.id,
+          status: { not: 'completed' },
+        },
         data: {
           status: 'completed',
           updated_at: new Date(),
         },
+      });
+
+      if (claim.count === 0) {
+        const currentPayment = await tx.payments.findUnique({
+          where: { id: payment.id },
+        });
+        this.logger.log(`[PAYMENT-ADD-GEM] ℹ️ Đơn nạp #${orderCodeStr} đã hoàn tất trước đó (Idempotent)`);
+        return {
+          alreadyProcessed: true,
+          payment: currentPayment || payment,
+        };
+      }
+
+      const updatedPayment = await tx.payments.findUnique({
+        where: { id: payment.id },
       });
 
       const updatedWallet = await tx.wallets.upsert({
@@ -412,10 +430,18 @@ export class PaymentsService implements OnModuleInit {
       this.logger.warn(
         `[PAYMENT-WEBHOOK] ⚠️ Giao dịch #${verifiedData.orderCode} không thành công (Code: ${webhookBody.code})`,
       );
-      await this.prisma.payments.updateMany({
-        where: { gateway_transaction_id: String(verifiedData.orderCode) },
+      const updated = await this.prisma.payments.updateMany({
+        where: {
+          gateway_transaction_id: String(verifiedData.orderCode),
+          status: 'pending',
+        },
         data: { status: 'failed', updated_at: new Date() },
       });
+      if (updated.count === 0) {
+        this.logger.warn(
+          `[PAYMENT-WEBHOOK] ⚠️ Bỏ qua cập nhật failed cho #${verifiedData.orderCode} vì đơn không còn ở trạng thái pending`,
+        );
+      }
       return { success: false, message: 'Transaction failed' };
     }
   }
@@ -458,11 +484,13 @@ export class PaymentsService implements OnModuleInit {
           payosOrder.status === 'CANCELLED' ||
           payosOrder.status === 'EXPIRED'
         ) {
-          await this.prisma.payments.update({
-            where: { id: payment.id },
+          const updated = await this.prisma.payments.updateMany({
+            where: { id: payment.id, status: 'pending' },
             data: { status: 'cancelled', updated_at: new Date() },
           });
-          payment.status = 'cancelled';
+          if (updated.count > 0) {
+            payment.status = 'cancelled';
+          }
         }
       } catch (err: any) {
         this.logger.debug(`Không thể đồng bộ PayOS trực tiếp: ${err?.message}`);
@@ -546,6 +574,10 @@ export class PaymentsService implements OnModuleInit {
       };
     }
 
+    if (payment.status !== 'pending') {
+      throw new BadRequestException('Only pending top-up orders can be cancelled');
+    }
+
     if (payment.gateway_transaction_id) {
       try {
         await this.payOS.paymentRequests.cancel(
@@ -557,15 +589,31 @@ export class PaymentsService implements OnModuleInit {
       }
     }
 
-    const updated = await this.prisma.payments.update({
-      where: { id: payment.id },
+    const cancelResult = await this.prisma.payments.updateMany({
+      where: { id: payment.id, status: 'pending' },
       data: { status: 'cancelled', updated_at: new Date() },
     });
 
+    if (cancelResult.count === 0) {
+      const latest = await this.prisma.payments.findUnique({ where: { id: payment.id } });
+      if (latest?.status === 'completed') {
+        throw new BadRequestException('Top-up order has already been paid successfully, cannot cancel');
+      }
+      if (latest?.status === 'cancelled') {
+        return {
+          message: 'This top-up order was already cancelled',
+          transactionId: latest.id,
+          orderCode: latest.gateway_transaction_id,
+          status: 'cancelled',
+        };
+      }
+      throw new BadRequestException('Only pending top-up orders can be cancelled');
+    }
+
     return {
       message: 'Top-up order cancelled successfully',
-      transactionId: updated.id,
-      orderCode: updated.gateway_transaction_id,
+      transactionId: payment.id,
+      orderCode: payment.gateway_transaction_id,
       status: 'cancelled',
     };
   }
