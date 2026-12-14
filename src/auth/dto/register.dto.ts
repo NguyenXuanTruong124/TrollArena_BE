@@ -13,35 +13,35 @@ export class RegisterDto {
   @ApiProperty({
     example: 'player.1',
     description:
-      'Tên đăng nhập (tối đa 50 ký tự, không chứa khoảng trắng hoặc ký tự đặc biệt nguy hiểm)',
+      'Username (max 50 chars, no spaces or dangerous special characters)',
   })
-  @IsString({ message: 'Username phải là chuỗi ký tự' })
-  @IsNotEmpty({ message: 'Username không được để trống' })
-  @MinLength(3, { message: 'Username phải có ít nhất 3 ký tự' })
-  @MaxLength(50, { message: 'Username không được vượt quá 50 ký tự' })
+  @IsString({ message: 'Username must be a string' })
+  @IsNotEmpty({ message: 'Username cannot be empty' })
+  @MinLength(3, { message: 'Username must have at least 3 characters' })
+  @MaxLength(50, { message: 'Username must not exceed 50 characters' })
   @Matches(/^[\p{L}\p{N}._-]+$/u, {
     message:
-      'Username không được chứa khoảng trắng, dấu phẩy (,) hoặc ký tự đặc biệt (@#$%^&*!?/\\<>"\'()[]{}=+~`)',
+      'Username must not contain whitespace, commas (,), or special characters (@#$%^&*!?/\\<>"\'()[]{}=+~`)',
   })
   username: string;
 
   @ApiProperty({
     example: 'player1@gmail.com',
-    description: 'Địa chỉ Email để nhận mã OTP xác thực tài khoản',
+    description: 'Email address to receive OTP code for account verification',
   })
-  @IsEmail({}, { message: 'Định dạng email không hợp lệ' })
-  @IsNotEmpty({ message: 'Email không được để trống' })
+  @IsEmail({}, { message: 'Invalid email format' })
+  @IsNotEmpty({ message: 'Email cannot be empty' })
   email: string;
 
-  @ApiProperty({ example: '123456', description: 'Mật khẩu (ít nhất 6 ký tự)' })
+  @ApiProperty({ example: '123456', description: 'Password (at least 6 characters)' })
   @IsString()
-  @IsNotEmpty({ message: 'Password không được để trống' })
-  @MinLength(6, { message: 'Password phải có ít nhất 6 ký tự' })
+  @IsNotEmpty({ message: 'Password cannot be empty' })
+  @MinLength(6, { message: 'Password must be at least 6 characters' })
   password: string;
 
   @ApiProperty({
     example: 'Warrior 1',
-    description: 'Tên hiển thị trong game (tùy chọn)',
+    description: 'Display name in game (optional)',
     required: false,
   })
   @IsString()
@@ -49,5 +49,4 @@ export class RegisterDto {
   displayName?: string;
 }
 
-// Alias hỗ trợ chuẩn đặt tên RegisterUserDto
 export { RegisterDto as RegisterUserDto };

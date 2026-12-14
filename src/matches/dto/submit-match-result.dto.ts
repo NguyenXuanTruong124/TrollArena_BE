@@ -14,37 +14,37 @@ import {
 export class PlayerResultDto {
   @ApiProperty({
     example: '123e4567-e89b-12d3-a456-426614174000',
-    description: 'UUID của người chơi',
+    description: 'Player UUID',
   })
-  @IsUUID('4', { message: 'userId phải là UUID hợp lệ' })
-  @IsNotEmpty({ message: 'userId không được để trống' })
+  @IsUUID('4', { message: 'userId must be a valid UUID' })
+  @IsNotEmpty({ message: 'userId cannot be empty' })
   userId: string;
 
   @ApiProperty({
     example: 1500,
-    description: 'Điểm số của người chơi trong trận đấu',
+    description: 'Player score in match',
     default: 0,
   })
-  @IsInt({ message: 'score phải là số nguyên' })
+  @IsInt({ message: 'score must be an integer' })
   score: number;
 
   @ApiProperty({
     example: 1,
-    description: 'Hạng xếp vị trí (Rank 1, 2, 3...)',
+    description: 'Position ranking (Rank 1, 2, 3...)',
     required: false,
   })
-  @IsInt({ message: 'rank phải là số nguyên' })
-  @Min(1, { message: 'rank tối thiểu là 1' })
+  @IsInt({ message: 'rank must be an integer' })
+  @Min(1, { message: 'rank must be at least 1' })
   @IsOptional()
   rank?: number;
 
   @ApiProperty({
     example: 100,
-    description: 'Số tiền Coins thưởng (nếu không truyền hệ thống sẽ tự động tính theo rank/score)',
+    description: 'Reward Coins amount (if omitted, system automatically calculates by rank/score)',
     required: false,
   })
-  @IsInt({ message: 'rewardCoins phải là số nguyên' })
-  @Min(0, { message: 'rewardCoins tối thiểu là 0' })
+  @IsInt({ message: 'rewardCoins must be an integer' })
+  @Min(0, { message: 'rewardCoins cannot be negative' })
   @IsOptional()
   rewardCoins?: number;
 }
@@ -52,7 +52,7 @@ export class PlayerResultDto {
 export class SubmitMatchResultDto {
   @ApiProperty({
     example: 'completed',
-    description: 'Trạng thái trận đấu sau khi kết thúc (completed, cancelled...)',
+    description: 'Match status after conclusion (completed, cancelled...)',
     required: false,
     default: 'completed',
   })

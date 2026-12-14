@@ -4,19 +4,19 @@ import { IsEmail, IsNotEmpty, IsString, Length, Matches } from 'class-validator'
 export class VerifyOtpDto {
   @ApiProperty({
     example: 'player1@gmail.com',
-    description: 'Địa chỉ Email đã đăng ký để nhận mã OTP',
+    description: 'Registered email address to receive OTP code',
   })
-  @IsEmail({}, { message: 'Định dạng email không hợp lệ' })
-  @IsNotEmpty({ message: 'Email không được để trống' })
+  @IsEmail({}, { message: 'Invalid email format' })
+  @IsNotEmpty({ message: 'Email cannot be empty' })
   email: string;
 
   @ApiProperty({
     example: '123456',
-    description: 'Mã OTP gồm 6 chữ số được gửi qua email',
+    description: '6-digit OTP code received via email',
   })
-  @IsString({ message: 'OTP phải là chuỗi ký tự' })
-  @IsNotEmpty({ message: 'Mã OTP không được để trống' })
-  @Length(6, 6, { message: 'Mã OTP phải có đúng 6 chữ số' })
-  @Matches(/^\d{6}$/, { message: 'Mã OTP chỉ được chứa các chữ số' })
+  @IsString({ message: 'OTP must be a string' })
+  @IsNotEmpty({ message: 'OTP cannot be empty' })
+  @Length(6, 6, { message: 'OTP must be exactly 6 digits' })
+  @Matches(/^\d{6}$/, { message: 'OTP must contain only numbers' })
   otp: string;
 }

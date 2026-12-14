@@ -11,11 +11,8 @@ async function bootstrap() {
   const logger = new Logger('Bootstrap');
   const configService = app.get(ConfigService);
 
-  // 1. Prefix cho toàn bộ API (Khớp với /api/auth/... theo đặc tả)
   app.setGlobalPrefix('api');
 
-  // 2. Bật CORS cho Unity & Web Dashboard
-  // Đọc danh sách origin cho phép từ biến môi trường: FRONTEND_URL, CLIENT_URL, CORS_ORIGINS
   const envOrigins = [
     configService.get<string>('FRONTEND_URL', ''),
     configService.get<string>('CLIENT_URL', ''),
@@ -25,12 +22,10 @@ async function bootstrap() {
     .map((url) => url.trim().replace(/\/+$/, ''))
     .filter((url) => url.length > 0);
 
-  // Loại bỏ trùng lặp
   const allowedOrigins = Array.from(new Set(envOrigins));
 
   app.enableCors({
     origin: (requestOrigin, callback) => {
-      // Cho phép request không có origin (Unity native build, mobile app, cURL, Postman, server-to-server webhook)
       if (!requestOrigin) {
         return callback(null, true);
       }
@@ -64,7 +59,6 @@ async function bootstrap() {
     optionsSuccessStatus: 204,
   });
 
-  // 3. Validation Pipe toàn cục (class-validator)
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,
@@ -73,17 +67,13 @@ async function bootstrap() {
     }),
   );
 
-  // 4. Logging Interceptor ghi log rõ ràng ra Terminal
   app.useGlobalInterceptors(new LoggingInterceptor());
 
-  // 5. Exception Filter toàn cục cho Prisma
   app.useGlobalFilters(new PrismaExceptionFilter());
 
-  // 6. Swagger Document Setup
   const port = configService.get<number>('PORT', 3000);
   const host = configService.get<string>('HOST', '0.0.0.0');
 
-  // Swagger servers chỉ lấy các URL Backend API (lọc bỏ các port frontend nếu có)
   const rawSwaggerServers = configService
     .get<string>(
       'SWAGGER_SERVERS',
@@ -103,7 +93,7 @@ async function bootstrap() {
   let swaggerBuilder = new DocumentBuilder()
     .setTitle('TrollArena Game API')
     .setDescription(
-      'Tài liệu API hệ thống Game TrollArena (Auth, Shop, Matches, Users, Payments)',
+      'TrollArena Game System API Documentation (Auth, Shop, Matches, Users, Payments)',
     )
     .setVersion('1.0');
 
@@ -148,7 +138,6 @@ async function bootstrap() {
     `,
   });
 
-  // 7. Lắng nghe Port trên tất cả các network interfaces (0.0.0.0)
   await app.listen(port, host);
 
   logger.log(`🎮 Game API Server đang chạy tại:`);
